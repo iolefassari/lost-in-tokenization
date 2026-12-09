@@ -1,0 +1,147 @@
+# Lost in tokenization
+
+**Does lexical stress survive neural audio codecs and audio judges? Italian and English minimal pairs.**
+
+Italian *àncora* ("anchor") and *ancóra* ("again") are spelled the same and differ only in which
+syllable is stressed. Any system that goes through text cannot even represent the difference. Speech
+language models avoid text: they operate on the discrete tokens of a neural audio codec. This project asks
+whether those tokens keep lexical stress, where in the residual-VQ hierarchy it lives, and whether
+audio models used as judges can hear it.
+
+## Research questions
+
+1. **Survival.** After an EnCodec, DAC or Mimi round trip, at a given bitrate, are the acoustic correlates of
+   stress (F0, intensity, duration) still there?
+2. **Localisation.** In which RVQ codebooks is stress linearly decodable? Is Mimi's first, "semantic"
+   codebook (distilled from WavLM) stress-blind, as a phonetic-content code would be?
+3. **Cue weighting.** When the cues are pulled apart (Fry-style cue transplant), which one carries the contrast,
+   and which one does a codec lose first?
+4. **Judges.** Do ASR (Whisper), audio-text embedding models (CLAP) and audio-language models pick the intended
+   form? *(week 2, see roadmap)*
+
+## Why Italian (and English)
+
+In English, stress shift comes with vowel reduction: *REcord* `ɹˈɛkəɹd` vs *reCORD* `ɹəkˈɔɹd`. A model can
+get these pairs right from the vowels alone. Italian has no vowel reduction, and 15 of the 29 Italian sets are
+segmentally identical (*àncora/ancóra*, *prìncipi/princìpi*, *sùbito/subìto*, *papa/papà*): the contrast is purely
+prosodic. English supplies the comparison case, and both languages are analysed on the full set and on the
+`segments_identical` subset. See [`data/README.md`](data/README.md) for the inventory and transcription conventions.
+
+## Design
+
+**Stimuli.** Every form is read in two carrier sentences (*Dico ___ di nuovo* / *Ho scritto ___*;
+*Say ___ again* / *I said ___*) by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), driven **directly by
+hand-curated IPA**, not by grapheme-to-phoneme conversion. The stress position is the one written in the data,
+not a G2P guess for an ambiguous spelling. Kokoro's predicted durations give a phoneme alignment for free
+(one frame = 25 ms), so no forced aligner is needed. Italian: 2 voices × 3 speaking rates; English: 8 voices.
+
+**Cue transplant.** Following Fry's classic experiments on the perception of stress (1955, 1958), each token is
+resynthesised (PSOLA, Praat via `parselmouth`) with the other form's F0 contour, segment durations, intensity,
+or all three, while its own segments are kept. A `resynth` condition (PSOLA with nothing changed) holds
+resynthesis artefacts constant across conditions.
+
+**Codecs.** All at 24 kHz, so no resampling is involved:
+
+| codec | checkpoint | frame rate | codebooks | bitrates tested |
+|---|---|---|---|---|
+| EnCodec | `facebook/encodec_24khz` | 75 Hz | 32 × 1024 | 1.5 – 24 kbps |
+| DAC | `descript/dac_24khz` | 75 Hz | 32 × 1024 | 1.5 – 24 kbps |
+| Mimi | `kyutai/mimi` | 12.5 Hz | 32 × 2048 | 0.14 – 4.4 kbps (8 codebooks = 1.1 kbps, as in Moshi) |
+
+Residual VQ is greedy, so each token is encoded once at full depth and every prefix of codebooks is decoded.
+
+**Measurements.** For each syllable nucleus: duration, mean and peak F0 in semitones relative to the token's
+median, and mean intensity. Stress is relative, so the features are *differences* between the two syllables
+that alternate in a pair.
+
+**Evaluation discipline.**
+- Every classifier and probe is cross-validated **leaving whole words out** (grouped by set), so it is always
+  tested on unseen words and cannot succeed by memorising them.
+- **Surface-cue baseline:** a logistic regression on stress-blind word-level features (word and utterance
+  duration, mean F0, intensity, spectral centroid). If it beats chance, the pair carries a confound, and this is
+  reported.
+- Probes are linear (logistic regression on mean code vectors per nucleus): a high score means stress is
+  *linearly readable*, not merely present somewhere.
+
+## Repository layout
+
+```
+data/                minimal pairs (IT, EN), carriers, IPA review table, data card
+configs/             experiment.yaml: voices, rates, codecs, bitrates, probe settings
+src/lostintok/
+  phonemes.py        syllabified IPA, stress, sentence building
+  alignment.py       phoneme timing from Kokoro's predicted durations
+  synth.py           Kokoro synthesis from IPA (out-of-vocabulary symbols are an error, not silently dropped)
+  manipulate.py      F0 / duration / intensity transplant (PSOLA)
+  acoustics.py       nucleus-level correlates of stress
+  codecs.py          one interface over EnCodec, DAC, Mimi (encode, decode prefixes, per-level code vectors)
+  analysis.py        contrast rows, leave-words-out classifiers, transfer, surface baseline
+  probes.py          per-codebook and prefix linear probes
+scripts/01-05        synthesize → manipulate → measure → analyze → probe
+notebooks/           Colab notebook (T4) running the whole pipeline
+tests/               unit tests + an offline end-to-end run (toy synthesizer, tiny random codecs)
+```
+
+## Running it
+
+On Colab (free T4 is enough): open [`notebooks/lost_in_tokenization.ipynb`](notebooks/lost_in_tokenization.ipynb).
+
+Locally:
+
+```bash
+pip install -e ".[tts,dev]"       # Kokoro needs Python < 3.13
+python scripts/01_synthesize.py   # ~1,350 tokens
+python scripts/02_manipulate.py   # ~6,900 transplant stimuli
+python scripts/03_measure.py      # original audio + every codec x bitrate
+python scripts/04_analyze.py
+python scripts/05_probe.py
+pytest -q                         # runs offline, no model downloads
+```
+
+Everything is written under `runs/v1/` (audio, manifests, measurements, `results/*.csv`, figures).
+
+## Status and roadmap
+
+- [x] Minimal-pair inventory, transcription conventions, IPA review against espeak-ng
+- [x] Synthesis from IPA with free alignment; cue-transplant stimuli
+- [x] Codec round trips, acoustic survival analysis, surface-cue baseline
+- [x] RVQ probes (single codebook and prefixes)
+- [ ] Expert listening check of the synthetic tokens (`synthesis_check.csv`)
+- [ ] First full run and results section
+- [ ] **Judges**: Whisper (teacher-forced likelihood of the two spellings, on orthographically distinct pairs),
+      CLAP zero-shot, an open audio-language model in forced choice with both option orders
+      (position-swap stability is reported, and judges that fail a control set are excluded before the main
+      results are examined)
+- [ ] **Training**: a small stress classifier on frozen codec / CLAP features, launched with 🤗 Accelerate
+      and an FSDP config (runs on one GPU, ready for more)
+- [ ] Extension: Arabic, where vowel length and gemination are contrastive
+
+## Limitations
+
+- **Synthetic speech.** Kokoro may not realise stress the way speakers do, and Italian has only two Kokoro voices.
+  Mitigations: acoustic check that each token carries the intended contrast (`results/cue_auc.csv`, codec
+  `none`), an expert listening check, and leave-words-out evaluation. Natural recordings are the obvious next step.
+- **Alignment precision** is one Kokoro frame (25 ms); nucleus boundaries are approximate.
+- **Duration survives by construction** in this design: codecs are frame-synchronous and intervals come from the
+  synthesis alignment, so the codec analysis concentrates on F0 and intensity (`features = f0_int`).
+- Linear probes give a lower bound on what the codes contain.
+
+## Related work
+
+- Yosha, Maimon & Adi (2026). *StressTest: Can YOUR Speech LM Handle the Stress?* Findings of ACL. Sentence stress
+  in speech LMs, English only. [arXiv:2505.22765](https://arxiv.org/abs/2505.22765)
+- Vigneaux & Cole (2026). *Probing neural audio codecs for distinctions among English nuclear tunes.*
+  [arXiv:2603.14035](https://arxiv.org/abs/2603.14035)
+- Ballier, Saloev, Pacquetet & Arnold (2026). *Is Prosody Encoded in the Neural Audio Codec Mimi?* Speech Prosody 2026.
+- Manku et al. (2025). *EmergentTTS-Eval: Evaluating TTS Models on Complex Prosodic, Expressiveness, and Linguistic
+  Challenges Using Model-as-a-Judge.* NeurIPS Datasets & Benchmarks. [arXiv:2505.23009](https://arxiv.org/abs/2505.23009)
+- Fry, D. B. (1955). Duration and intensity as physical correlates of linguistic stress. *JASA* 27.
+  Fry, D. B. (1958). Experiments in the perception of stress. *Language and Speech* 1.
+- Défossez et al. (2022) EnCodec; Kumar et al. (2023) DAC; Défossez et al. (2024) Moshi / Mimi.
+
+This project differs in looking at **lexical** (word-level) stress, in **Italian** as well as English, across
+**three codecs and every codebook depth**, with cue transplant to separate F0, duration and intensity.
+
+## Licence
+
+Code: MIT. Data and generated audio: CC BY 4.0 (see `data/README.md`).

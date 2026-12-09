@@ -1,0 +1,60 @@
+set_id,form,orth_marked,orth_standard,gloss,pos,ipa,stressed_syl
+IT01,A,àncora,ancora,anchor,noun,ˈan.ko.ra,1
+IT01,B,ancóra,ancora,again / still,adv,an.kˈo.ra,2
+IT02,A,prìncipi,principi,princes,noun.pl,prˈin.ʧi.pi,1
+IT02,B,princìpi,principi,principles,noun.pl,prin.ʧˈi.pi,2
+IT03,A,sùbito,subito,immediately,adv,sˈu.bi.to,1
+IT03,B,subìto,subito,suffered,verb.pp,su.bˈi.to,2
+IT04,A,cómpito,compito,task / homework,noun,kˈom.pi.to,1
+IT04,B,compìto,compito,polite,adj,kom.pˈi.to,2
+IT05,A,càpitano,capitano,they happen to be,verb.3pl,kˈa.pi.ta.no,1
+IT05,B,capitàno,capitano,captain,noun,ka.pi.tˈa.no,3
+IT05,C,capitanò,capitanò,he captained,verb.past,ka.pi.ta.nˈɔ,4
+IT06,A,àmbito,ambito,scope / domain,noun,ˈam.bi.to,1
+IT06,B,ambìto,ambito,coveted,verb.pp,am.bˈi.to,2
+IT07,A,rùbino,rubino,(that) they steal,verb.subj.3pl,rˈu.bi.no,1
+IT07,B,rubìno,rubino,ruby,noun,ru.bˈi.no,2
+IT08,A,càpito,capito,I happen to be,verb.1sg,kˈa.pi.to,1
+IT08,B,capìto,capito,understood,verb.pp,ka.pˈi.to,2
+IT09,A,séguito,seguito,following / sequel,noun,sˈe.ɡwi.to,1
+IT09,B,seguìto,seguito,followed,verb.pp,se.ɡwˈi.to,2
+IT10,A,ìmpari,impari,uneven,adj,ˈim.pa.ri,1
+IT10,B,impàri,impari,you learn,verb.2sg,im.pˈa.ri,2
+IT11,A,intùito,intuito,intuition,noun,in.tˈu.i.to,2
+IT11,B,intuìto,intuito,intuited,verb.pp,in.tu.ˈi.to,3
+IT12,A,àuguri,auguri,augurs,noun.pl,ˈau.ɡu.ri,1
+IT12,B,augùri,auguri,wishes,noun.pl,au.ɡˈu.ri,2
+IT13,A,desìderi,desideri,you desire,verb.2sg,de.zˈi.de.ri,2
+IT13,B,desidèri,desideri,desires,noun.pl,de.zi.dˈɛ.ri,3
+IT14,A,nòcciolo,nocciolo,fruit stone / core,noun,nˈɔ.ʧːo.lo,1
+IT14,B,nocciòlo,nocciolo,hazel tree,noun,no.ʧːˈɔ.lo,2
+IT15,A,àltero,altero,I alter,verb.1sg,ˈal.te.ro,1
+IT15,B,altèro,altero,haughty,adj,al.tˈɛ.ro,2
+IT16,A,nèttare,nettare,nectar,noun,nˈɛ.tːa.re,1
+IT16,B,nettàre,nettare,to clean,verb.inf,ne.tːˈa.re,2
+IT17,A,àbitino,abitino,(that) they live,verb.subj.3pl,ˈa.bi.ti.no,1
+IT17,B,abitìno,abitino,little dress,noun,a.bi.tˈi.no,3
+IT18,A,mèndico,mendico,I beg,verb.1sg,mˈɛn.di.ko,1
+IT18,B,mendìco,mendico,beggar,noun,men.dˈi.ko,2
+IT19,A,férmati,fermati,stop! (refl. imp.),verb.imp,fˈer.ma.ti,1
+IT19,B,fermàti,fermati,stopped (pl.),verb.pp,fer.mˈa.ti,2
+IT20,A,sèparati,separati,separate yourself!,verb.imp,sˈɛ.pa.ra.ti,1
+IT20,B,separàti,separati,separated (pl.),verb.pp,se.pa.rˈa.ti,3
+IT21,A,àgitati,agitati,get agitated!,verb.imp,ˈa.ʤi.ta.ti,1
+IT21,B,agitàti,agitati,agitated (pl.),verb.pp,a.ʤi.tˈa.ti,3
+IT22,A,pèrdono,perdono,they lose,verb.3pl,pˈɛr.do.no,1
+IT22,B,perdóno,perdono,forgiveness,noun,per.dˈo.no,2
+IT23,A,rètina,retina,retina,noun,rˈɛ.ti.na,1
+IT23,B,retìna,retina,small net,noun,re.tˈi.na,2
+IT24,A,papa,papa,pope,noun,pˈa.pa,1
+IT24,B,papà,papà,dad,noun,pa.pˈa,2
+IT25,A,mèta,meta,goal,noun,mˈɛ.ta,1
+IT25,B,metà,metà,half,noun,me.tˈa,2
+IT26,A,parlo,parlo,I speak,verb.1sg,pˈar.lo,1
+IT26,B,parlò,parlò,he spoke,verb.past,par.lˈɔ,2
+IT27,A,torno,torno,I return,verb.1sg,tˈor.no,1
+IT27,B,tornò,tornò,he returned,verb.past,tor.nˈɔ,2
+IT28,A,péro,pero,pear tree,noun,pˈe.ro,1
+IT28,B,però,però,however,conj,pe.rˈɔ,2
+IT29,A,lavóro,lavoro,work,noun,la.vˈo.ro,2
+IT29,B,lavorò,lavorò,he worked,verb.past,la.vo.rˈɔ,3

@@ -1,0 +1,41 @@
+set_id,form,orth_marked,orth_standard,gloss,pos,ipa,stressed_syl
+EN01,A,REcord,record,a record,noun,ɹˈɛ.kəɹd,1
+EN01,B,reCORD,record,to record,verb,ɹə.kˈɔɹd,2
+EN02,A,PREsent,present,a gift / now,noun,pɹˈɛ.zᵊnt,1
+EN02,B,preSENT,present,to present,verb,pɹi.zˈɛnt,2
+EN03,A,OBject,object,a thing,noun,ˈɑb.ʤəkt,1
+EN03,B,obJECT,object,to object,verb,əb.ʤˈɛkt,2
+EN04,A,CONtent,content,material,noun,kˈɑn.tɛnt,1
+EN04,B,conTENT,content,satisfied,adj,kən.tˈɛnt,2
+EN05,A,PERmit,permit,a licence,noun,pˈɜɹ.mɪt,1
+EN05,B,perMIT,permit,to allow,verb,pəɹ.mˈɪt,2
+EN06,A,PROject,project,a plan,noun,pɹˈɑ.ʤˌɛkt,1
+EN06,B,proJECT,project,to project,verb,pɹə.ʤˈɛkt,2
+EN07,A,CONtract,contract,an agreement,noun,kˈɑn.tɹˌækt,1
+EN07,B,conTRACT,contract,to shrink,verb,kən.tɹˈækt,2
+EN08,A,CONduct,conduct,behaviour,noun,kˈɑn.dˌʌkt,1
+EN08,B,conDUCT,conduct,to lead,verb,kən.dˈʌkt,2
+EN09,A,DEsert,desert,arid land,noun,dˈɛ.zəɹt,1
+EN09,B,deSERT,desert,to abandon,verb,də.zˈɜɹt,2
+EN10,A,REbel,rebel,an insurgent,noun,ɹˈɛ.bᵊl,1
+EN10,B,reBEL,rebel,to revolt,verb,ɹə.bˈɛl,2
+EN11,A,SUBject,subject,a topic,noun,sˈʌb.ʤɛkt,1
+EN11,B,subJECT,subject,to subject,verb,səb.ʤˈɛkt,2
+EN12,A,CONvict,convict,a prisoner,noun,kˈɑn.vˌɪkt,1
+EN12,B,conVICT,convict,to find guilty,verb,kən.vˈɪkt,2
+EN13,A,INsult,insult,an offence,noun,ˈɪn.sˌʌlt,1
+EN13,B,inSULT,insult,to offend,verb,ɪn.sˈʌlt,2
+EN14,A,PROgress,progress,advancement,noun,pɹˈɑ.ɡɹəs,1
+EN14,B,proGRESS,progress,to advance,verb,pɹə.ɡɹˈɛs,2
+EN15,A,INcrease,increase,a rise,noun,ˈɪn.kɹˌis,1
+EN15,B,inCREASE,increase,to rise,verb,ɪn.kɹˈis,2
+EN16,A,IMport,import,an imported good,noun,ˈɪm.pˌɔɹt,1
+EN16,B,imPORT,import,to bring in,verb,ɪm.pˈɔɹt,2
+EN17,A,CONflict,conflict,a dispute,noun,kˈɑn.flˌɪkt,1
+EN17,B,conFLICT,conflict,to clash,verb,kən.flˈɪkt,2
+EN18,A,SUSpect,suspect,a suspected person,noun,sˈʌs.pˌɛkt,1
+EN18,B,susPECT,suspect,to suspect,verb,səs.pˈɛkt,2
+EN19,A,DIgest,digest,a summary,noun,dˈI.ʤˌɛst,1
+EN19,B,diGEST,digest,to digest,verb,dI.ʤˈɛst,2
+EN20,A,EXtract,extract,an excerpt,noun,ˈɛks.tɹˌækt,1
+EN20,B,exTRACT,extract,to pull out,verb,ɪks.tɹˈækt,2

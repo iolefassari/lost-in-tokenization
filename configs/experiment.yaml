@@ -1,0 +1,38 @@
+# Week-1 experiment: synthesis -> cue transplant -> codecs -> measurements -> probes
+seed: 0
+sample_rate: 24000          # Kokoro, EnCodec-24k, DAC-24k and Mimi all run at 24 kHz
+
+tts:
+  repo_id: hexgrad/Kokoro-82M
+  voices:
+    it: [if_sara, im_nicola]
+    en: [af_heart, af_bella, af_nicole, af_sarah, am_adam, am_michael, am_fenrir, am_puck]
+  speeds:                   # Kokoro has only two Italian voices: speed adds some variability
+    it: [0.9, 1.0, 1.1]
+    en: [1.0]
+
+manipulation:
+  conditions: [resynth, f0, dur, int, all]
+  pitch_floor: 75
+  pitch_ceiling: 600
+  max_gain_db: 12
+
+codecs:
+  encodec:
+    repo_id: facebook/encodec_24khz
+    decode_levels: [2, 4, 8, 16, 32]      # 1.5, 3, 6, 12, 24 kbps
+    manip_levels: [8]                     # 6 kbps operating point for the transplant stimuli
+  dac:
+    repo_id: descript/dac_24khz
+    decode_levels: [2, 4, 8, 16, 32]
+    manip_levels: [8]
+  mimi:
+    repo_id: kyutai/mimi
+    decode_levels: [1, 2, 4, 8, 16, 32]   # 8 codebooks = 1.1 kbps, the setting used by Moshi
+    manip_levels: [8]
+
+probes:
+  level_indices: [0, 1, 2, 3, 4, 5, 6, 7, 15, 31]   # 0-based: codebook k alone
+  prefix_counts: [1, 2, 4, 8, 16, 32]               # first k codebooks together
+  n_splits: 5
+  C: 0.1
