@@ -83,3 +83,14 @@ def test_transplant_moves_only_the_requested_cue():
     # mismatch is refused
     with pytest.raises(SegmentMismatch):
         transplant(wa, sa, wb, sb[:-1], CONDITIONS["all"], KOKORO_SR)
+
+
+def test_contrast_properties_are_per_contrast():
+    from lostintok.analysis import contrast_properties
+
+    props = contrast_properties(load_pairs("data"))
+    assert props[("IT05", "A", "B")]["seg_identical"] and not props[("IT05", "A", "C")]["seg_identical"]
+    assert props[("IT05", "A", "C")]["orth_distinct"] and not props[("IT05", "A", "B")]["orth_distinct"]
+    assert props[("IT20", "A", "B")]["seg_identical"]  # sepàrati / separàti after the v0.2 review
+    assert ("IT11", "A", "B") not in props              # excluded: syllable structure differs
+    assert sum(v["seg_identical"] for k, v in props.items() if k[0].startswith("IT")) == 17

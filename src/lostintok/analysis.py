@@ -31,6 +31,24 @@ def stress_positions(pairs: pd.DataFrame) -> dict[tuple[str, str], int]:
     return {(r.set_id, r.form): int(r.stressed_syl) for r in pairs.itertuples()}
 
 
+def contrast_properties(pairs: pd.DataFrame) -> dict[tuple[str, str, str], dict]:
+    """(set_id, form_x, form_y) -> properties of that contrast.
+
+    Defined per contrast, not per set: in the triple càpitano / capitàno / capitanò
+    the A-B contrast is purely prosodic while A-C and B-C also change the final vowel.
+    """
+    seg = {(r.set_id, r.form): r.segments for r in pairs.itertuples()}
+    orth = {(r.set_id, r.form): r.orth_standard for r in pairs.itertuples()}
+    out = {}
+    for set_id, forms in contrasts(pairs).items():
+        for x, y in forms:
+            out[(set_id, x, y)] = {
+                "seg_identical": seg[(set_id, x)] == seg[(set_id, y)],
+                "orth_distinct": orth[(set_id, x)] != orth[(set_id, y)],
+            }
+    return out
+
+
 def contrasts(pairs: pd.DataFrame) -> dict[str, list[tuple[str, str]]]:
     """set_id -> unordered pairs of forms (a triple such as càpitano/capitàno/capitanò gives three)."""
     out = {}
@@ -50,6 +68,7 @@ def contrast_rows(items: pd.DataFrame, syl: pd.DataFrame, pairs: pd.DataFrame, c
     """
     pos = stress_positions(pairs)
     pairs_by_set = contrasts(pairs)
+    props = contrast_properties(pairs)
     keys = [c for c in syl.columns if c not in (*cues, "item_id", "syllable")]
     wide = syl.pivot_table(index=["item_id", *keys], columns="syllable", values=list(cues))
     meta = items.set_index("item_id")
@@ -67,7 +86,7 @@ def contrast_rows(items: pd.DataFrame, syl: pd.DataFrame, pairs: pd.DataFrame, c
             sx, sy = pos[(m.set_id, x)], pos[(m.set_id, y)]
             early, late = min(sx, sy), max(sx, sy)
             row = {"item_id": item_id, **key_vals, "contrast": f"{m.set_id}:{x}-{y}",
-                   "s_early": early, "s_late": late,
+                   "s_early": early, "s_late": late, **props[(m.set_id, x, y)],
                    "label": int(pos[(m.set_id, base)] == early)}
             if donor is not None:
                 row["label_donor"] = int(pos[(m.set_id, donor)] == early)
@@ -82,6 +101,7 @@ def contrast_index(items: pd.DataFrame, pairs: pd.DataFrame) -> pd.DataFrame:
     """Contrast rows without measurements, for unmanipulated tokens (used by the probes)."""
     pos = stress_positions(pairs)
     pairs_by_set = contrasts(pairs)
+    props = contrast_properties(pairs)
     rows = []
     for m in items.itertuples():
         for x, y in pairs_by_set[m.set_id]:
@@ -89,7 +109,8 @@ def contrast_index(items: pd.DataFrame, pairs: pd.DataFrame) -> pd.DataFrame:
                 continue
             early, late = sorted((pos[(m.set_id, x)], pos[(m.set_id, y)]))
             rows.append({"item_id": m.item_id, "set_id": m.set_id, "contrast": f"{m.set_id}:{x}-{y}",
-                         "s_early": early, "s_late": late, "label": int(pos[(m.set_id, m.form)] == early)})
+                         "s_early": early, "s_late": late, **props[(m.set_id, x, y)],
+                         "label": int(pos[(m.set_id, m.form)] == early)})
     return pd.DataFrame(rows)
 
 

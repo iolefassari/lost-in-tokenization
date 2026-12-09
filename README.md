@@ -22,16 +22,17 @@ audio models used as judges can hear it.
 ## Why Italian (and English)
 
 In English, stress shift comes with vowel reduction: *REcord* `ɹˈɛkəɹd` vs *reCORD* `ɹəkˈɔɹd`. A model can
-get these pairs right from the vowels alone. Italian has no vowel reduction, and 15 of the 29 Italian sets are
-segmentally identical (*àncora/ancóra*, *prìncipi/princìpi*, *sùbito/subìto*, *papa/papà*): the contrast is purely
-prosodic. English supplies the comparison case, and both languages are analysed on the full set and on the
-`segments_identical` subset. See [`data/README.md`](data/README.md) for the inventory and transcription conventions.
+get these pairs right from the vowels alone. Italian has no vowel reduction: 17 of the 30 Italian contrasts are
+segmentally identical (*àncora/ancóra*, *prìncipi/princìpi*, *sùbito/subìto*, *papa/papà*), so the contrast is
+purely prosodic. English supplies the comparison case, and both languages are analysed on the full set and on the
+`segments_identical` subset. See [`data/README.md`](data/README.md) for the inventory and transcription conventions,
+and [`data/DECISIONS.md`](data/DECISIONS.md) for the review and every inclusion or exclusion.
 
 ## Design
 
 **Stimuli.** Every form is read in two carrier sentences (*Dico ___ di nuovo* / *Ho scritto ___*;
 *Say ___ again* / *I said ___*) by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), driven **directly by
-hand-curated IPA**, not by grapheme-to-phoneme conversion. The stress position is the one written in the data,
+hand-curated phoneme strings** (IPA symbols in Kokoro's conventions), not by grapheme-to-phoneme conversion. The stress position is the one written in the data,
 not a G2P guess for an ambiguous spelling. Kokoro's predicted durations give a phoneme alignment for free
 (one frame = 25 ms), so no forced aligner is needed. Italian: 2 voices × 3 speaking rates; English: 8 voices.
 
@@ -66,7 +67,7 @@ that alternate in a pair.
 ## Repository layout
 
 ```
-data/                minimal pairs (IT, EN), carriers, IPA review table, data card
+data/                minimal pairs (IT, EN), carriers, review table, decision log, data card
 configs/             experiment.yaml: voices, rates, codecs, bitrates, probe settings
 src/lostintok/
   phonemes.py        syllabified IPA, stress, sentence building
@@ -102,7 +103,9 @@ Everything is written under `runs/v1/` (audio, manifests, measurements, `results
 
 ## Status and roadmap
 
-- [x] Minimal-pair inventory, transcription conventions, IPA review against espeak-ng
+- [x] Minimal-pair inventory, transcription conventions, consistency check against eSpeak NG
+- [x] Lexical and phonetic review of the Italian set (v0.2, see `data/DECISIONS.md`)
+- [ ] Listening pilot: broad /i u r/ vs eSpeak's [ɪ ʊ ɾ] as Kokoro input
 - [x] Synthesis from IPA with free alignment; cue-transplant stimuli
 - [x] Codec round trips, acoustic survival analysis, surface-cue baseline
 - [x] RVQ probes (single codebook and prefixes)

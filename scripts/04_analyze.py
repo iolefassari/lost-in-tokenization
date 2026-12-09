@@ -28,7 +28,7 @@ FEATURES = {
     "f0_int": ["d_f0_mean_st", "d_f0_max_st", "d_int_db"],
 }
 META = ["item_id", "lang", "set_id", "form", "base_form", "donor_form", "condition", "carrier_id",
-        "position", "voice", "speed", "segmental_diff", "orth_distinct"]
+        "position", "voice", "speed"]
 
 
 def main():
@@ -55,7 +55,7 @@ def main():
     rows.to_csv(out / "contrast_rows.csv", index=False)
 
     natural = rows[rows.condition == "orig"]
-    subsets = {"all": lambda d: d, "segments_identical": lambda d: d[~d.segmental_diff.astype(bool)]}
+    subsets = {"all": lambda d: d, "segments_identical": lambda d: d[d.seg_identical.astype(bool)]}
 
     # 1. surface-cue baseline on the original audio
     res = []
