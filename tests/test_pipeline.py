@@ -90,7 +90,7 @@ def test_pipeline(tmp_path, monkeypatch):
 
     res = run / "results"
     for f in ["surface_baseline.csv", "cue_auc.csv", "classifier.csv", "transfer.csv", "transplant.csv",
-              "probes.csv", "fig_survival.png", "fig_transplant.png", "fig_probes.png"]:
+              "probes.csv", "f0_coverage.csv", "fig_survival.png", "fig_transplant.png", "fig_probes.png"]:
         assert (res / f).exists(), f
 
     clf = pd.read_csv(res / "classifier.csv")

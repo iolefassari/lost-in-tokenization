@@ -92,13 +92,18 @@ def main():
         tp.to_csv(out / "transplant.csv", index=False)
         plot_transplant(tp, out / "fig_transplant.png")
 
-    plot_survival(clf, out / "fig_survival.png")
+    # how often F0 is measurable at all after each codec: a reconstruction without pitch
+    # gives NaN F0 differences, and those tokens silently drop out of the classifiers
+    cov = (natural.assign(f0_measurable=natural.d_f0_mean_st.notna())
+           .groupby(["lang", "codec", "k"]).f0_measurable.mean().reset_index())
+    cov.to_csv(out / "f0_coverage.csv", index=False)
+    plot_survival(clf, cov, out / "fig_survival.png")
     print(pd.read_csv(out / "surface_baseline.csv").to_string(index=False))
     print(clf[(clf.subset == "all") & (clf.features == "f0_int")].round(3).to_string(index=False))
 
 
-def plot_survival(clf: pd.DataFrame, path: Path):
-    d = clf[(clf.subset == "all") & (clf.features == "f0_int")]
+def plot_survival(clf: pd.DataFrame, cov: pd.DataFrame, path: Path, min_coverage: float = 0.5):
+    d = clf[(clf.subset == "all") & (clf.features == "f0_int")].merge(cov, on=["lang", "codec", "k"], how="left")
     langs = sorted(d.lang.unique())
     fig, axes = plt.subplots(1, len(langs), figsize=(5 * len(langs), 3.6), sharey=True, squeeze=False)
     for ax, lang in zip(axes[0], langs):
@@ -108,7 +113,13 @@ def plot_survival(clf: pd.DataFrame, path: Path):
             ax.axhline(ref.iloc[0], color="0.3", ls="--", lw=1, label="original audio")
         for codec, h in g[g.codec != "none"].groupby("codec"):
             h = h.sort_values("kbps")
+            h = h[h.f0_measurable >= min_coverage]  # too few tokens with measurable F0: not shown
             ax.plot(h.kbps, h.bal_acc, marker="o", label=codec)
+        hidden = g[(g.codec != "none") & (g.f0_measurable < min_coverage)]
+        if len(hidden):
+            note = "; ".join(f"{r.codec}, {r.k} codebook{'s' if r.k > 1 else ''}: F0 measurable on "
+                             f"{r.f0_measurable:.0%} of tokens" for r in hidden.itertuples())
+            ax.text(0.02, 0.03, "not shown: " + note, transform=ax.transAxes, fontsize=7, color="0.35")
         ax.axhline(0.5, color="0.7", lw=0.8)
         ax.set_xscale("log")
         ax.set_title({"it": "Italian", "en": "English"}.get(lang, lang))

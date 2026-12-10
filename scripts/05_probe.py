@@ -45,10 +45,13 @@ def main():
         encoded = {r.item_id: codec.encode(load_wav(run / r.path, KOKORO_SR))
                    for r in tqdm(items.itertuples(), total=len(items), desc=f"encode {cname}")}
         for lang, rows in index.groupby("lang"):
-            res = run_probes(codec, encoded, rows, nuclei, pcfg["level_indices"], pcfg["prefix_counts"],
-                             n_splits=pcfg["n_splits"], C=pcfg["C"])
-            results.append(res.assign(lang=lang))
-            print(res.assign(lang=lang).round(3).to_string(index=False))
+            # segments_identical: contrasts that differ only in stress, so the probe cannot rely on
+            # vowel quality (English reduction, Italian open/close mid vowels)
+            for subset, sub in [("all", rows), ("segments_identical", rows[rows.seg_identical])]:
+                res = run_probes(codec, encoded, sub.reset_index(drop=True), nuclei, pcfg["level_indices"],
+                                 pcfg["prefix_counts"], n_splits=pcfg["n_splits"], C=pcfg["C"])
+                results.append(res.assign(lang=lang, subset=subset))
+                print(res.assign(lang=lang, subset=subset).round(3).to_string(index=False))
         del codec, encoded
 
     res = pd.concat(results, ignore_index=True)
@@ -62,10 +65,15 @@ def plot(res: pd.DataFrame, path: Path):
     for j, lang in enumerate(langs):
         for i, mode in enumerate(["level", "prefix"]):
             ax = axes[i][j]
-            for codec, g in res[(res.lang == lang) & (res["mode"] == mode)].groupby("codec"):
-                g = g.sort_values("k")
-                x = g.k + 1 if mode == "level" else g.k  # show codebooks 1-based
-                ax.plot(x, g.bal_acc, marker="o", label=codec)
+            sel = res[(res.lang == lang) & (res["mode"] == mode)]
+            for i_c, (codec, g) in enumerate(sel.groupby("codec")):
+                for subset, style in [("all", "-"), ("segments_identical", "--")]:
+                    h = g[g.subset == subset].sort_values("k") if "subset" in g else g.sort_values("k")
+                    if len(h) == 0:
+                        continue
+                    x = h.k + 1 if mode == "level" else h.k  # show codebooks 1-based
+                    ax.plot(x, h.bal_acc, style, marker="o", color=f"C{i_c}", markersize=4,
+                            label=codec if subset == "all" else f"{codec} (stress-only contrasts)")
             ax.axhline(0.5, color="0.7", lw=0.8)
             ax.set_xscale("log", base=2)
             ax.set_title(f"{ {'it': 'Italian', 'en': 'English'}.get(lang, lang)}: "

@@ -64,6 +64,50 @@ that alternate in a pair.
 - Probes are linear (logistic regression on mean code vectors per nucleus): a high score means stress is
   *linearly readable*, not merely present somewhere.
 
+## Results (v1, 10 December 2026)
+
+Synthetic speech: 1,324 tokens (684 Italian, 640 English) and 6,764 cue-transplant stimuli; three codecs at every
+bitrate listed above. All scores are balanced accuracies on **unseen words** (leave-words-out cross-validation);
+chance is 0.5. Tables are in [`results/v1/`](results/v1).
+
+**1. The stimuli carry the contrast, and only through the intended cues.** A logistic classifier on cue
+differences recovers the stressed syllable with 0.99 accuracy in Italian and 0.89 in English (0.98 / 0.87 on
+contrasts that differ only in stress). Kokoro marks Italian stress mainly with the F0 peak (single-cue AUC 0.95)
+and duration (0.89), English stress mainly with duration (0.94; F0 peak 0.81). Intensity is weak in both
+(0.66–0.67). The stress-blind surface baseline is at chance for Italian (0.52) and slightly above it for English
+(0.57), consistent with vowel reduction leaking into word-level features.
+
+**2. Survival: F0 and intensity cues pass through EnCodec and DAC at every bitrate; Mimi needs four codebooks.**
+Using F0 and intensity only (duration is preserved by construction, see Limitations), Italian stays at its
+original level (0.89) after EnCodec from 1.5 kbps and DAC from 0.94 kbps (0.87–0.90). Mimi reaches it with 4–8
+codebooks (0.55–1.1 kbps; 0.86 with 16–32), drops to 0.78 with two, and with the semantic codebook alone the reconstruction has
+almost no pitch: F0 is measurable on 9% of Italian and 5% of English tokens. English is lower to begin with
+(0.73) and shows a small loss with EnCodec at 1.5–6 kbps (0.67–0.69).
+
+![survival](results/v1/fig_survival.png)
+
+**3. Localisation: stress is most linearly readable from the first codebook.** Linear probes on a single
+codebook peak at codebook 1 and decline with depth, to 0.5–0.6 by codebooks 8–32. Mimi's first codebook, the
+"semantic" one distilled from WavLM, is the best single codebook in English (0.87) and on a par with EnCodec's
+first in Italian (0.88 each), even though its reconstruction carries almost no F0 (point 2). EnCodec's first
+codebook gives 0.77 in English. DAC is near chance
+at every level and prefix (0.47–0.64) although its reconstructions keep the cues: the information is there, but
+not linearly readable from mean code vectors. **Open control:** the semantic-codebook result could rest on vowel
+quality (English reduction, Italian open/close mid vowels); the probes on stress-only contrasts are the next run.
+
+![probes](results/v1/fig_probes.png)
+
+**4. Cue weighting: English follows duration, Italian needs F0 and duration together.** A classifier trained
+on natural tokens sides with the donor of a single transplanted cue in 75% of English cases for duration, 21% for
+F0 and 14% for intensity; in Italian 55% for F0, 29% for duration and 2% for intensity. All three cues together:
+91% / 99%. Resynthesis alone changes nothing (0.89 / 0.99, as on the original audio), and at the codecs'
+operating points (EnCodec 6 kbps, DAC 8 codebooks, Mimi 1.1 kbps) every value stays within 0.05 of the original.
+
+![transplant](results/v1/fig_transplant.png)
+
+These are results on synthetic speech, with a linear classifier standing in for a listener. They describe how
+Kokoro realises stress and what the codecs keep of it, not yet how people or audio models perceive it.
+
 ## Repository layout
 
 ```
@@ -101,7 +145,7 @@ python scripts/05_probe.py
 pytest -q                         # runs offline, no model downloads
 ```
 
-Everything is written under `runs/v1/` (audio, manifests, measurements, `results/*.csv`, figures).
+Everything is written under `runs/v1/` (audio, manifests, measurements, `results/*.csv`, figures). The v1 tables and figures are kept in `results/v1/`.
 
 ## Status and roadmap
 
@@ -112,7 +156,8 @@ Everything is written under `runs/v1/` (audio, manifests, measurements, `results
 - [x] Codec round trips, acoustic survival analysis, surface-cue baseline
 - [x] RVQ probes (single codebook and prefixes)
 - [ ] Expert listening check of the synthetic tokens (`synthesis_check.csv`)
-- [ ] First full run and results section
+- [x] First full run and results section (v1)
+- [ ] Probe control on stress-only contrasts (code ready: `05_probe.py` now reports both subsets)
 - [ ] **Judges**: Whisper (teacher-forced likelihood of the two spellings, on orthographically distinct pairs),
       CLAP zero-shot, an open audio-language model in forced choice with both option orders
       (position-swap stability is reported, and judges that fail a control set are excluded before the main
