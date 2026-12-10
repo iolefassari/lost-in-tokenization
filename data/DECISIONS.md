@@ -4,6 +4,15 @@ Every change to the inventory is recorded here with its reason, so that results 
 to the version of the stimuli that produced them. Set IDs are never renumbered: an excluded set keeps its ID
 retired.
 
+## Listening pilot: /i u r/ vs [ɪ ʊ ɾ] (10 December 2026)
+
+Kokoro read four words (*prìncipi, subìto, àuguri, però*) in both encodings, with both Italian voices
+(`if_sara`, `im_nicola`), in the carrier *Dico ___ di nuovo*. Listener: native speaker with training in
+phonetics. Result: both encodings are pronounced correctly, with the intended stress, by both voices.
+Decision: **keep the broad /i u r/ for all words**. Since the audio does not favour eSpeak's symbols, the
+deciding argument is the design: with /i u r/ the two members of a homograph pair differ only in stress
+(with eSpeak's symbols *sùbito* has /u/ but *subìto* has [ʊ]).
+
 ## v0.2 — lexical and phonetic review (9 December 2026)
 
 The review covered all 59 Italian forms. Sources: Treccani, DiPI, Sabatini Coletti, Hoepli and Olivetti.
@@ -54,7 +63,7 @@ Candidates excluded at selection time:
   Kokoro/eSpeak convention of placing the stress mark immediately before the stressed vowel (standard IPA
   places it before the syllable).
 - Broad transcription: /i u r/ where eSpeak writes [ɪ ʊ ɾ]. These are distinct tokens for Kokoro (IDs 51/102,
-  63/135, 60/125), so the choice changes the model input. **Pending:** confirm with the listening pilot in the
-  notebook before freezing the inventory, and apply one choice to all words.
+  63/135, 60/125), so the choice changes the model input; it was confirmed by the listening pilot of
+  10 December 2026 (above) and applies to all words.
 - Agreement with eSpeak's output for the accented spelling is a consistency check, not an independent
   lexical validation: the accented input already fixes stress and part of the vowel quality.

@@ -107,7 +107,7 @@ Everything is written under `runs/v1/` (audio, manifests, measurements, `results
 
 - [x] Minimal-pair inventory, transcription conventions, consistency check against eSpeak NG
 - [x] Lexical and phonetic review of the Italian set (v0.2, see `data/DECISIONS.md`)
-- [ ] Listening pilot: broad /i u r/ vs eSpeak's [ɪ ʊ ɾ] as Kokoro input
+- [x] Listening pilot: broad /i u r/ vs eSpeak's [ɪ ʊ ɾ] as Kokoro input (both correct; /i u r/ kept)
 - [x] Synthesis from IPA with free alignment; cue-transplant stimuli
 - [x] Codec round trips, acoustic survival analysis, surface-cue baseline
 - [x] RVQ probes (single codebook and prefixes)

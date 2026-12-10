@@ -28,8 +28,8 @@ by `load_pairs`), `syllabification` (Italian only: orthographic division, *nèt-
 * Italian: standard pronunciation, seven vowels, unstressed mid vowels close. Broad /i u r/ where eSpeak NG
   writes [ɪ ʊ ɾ]. With eSpeak's symbols *sùbito* and *subìto* would differ in a segment (`u` vs `ʊ`) as well as in
   stress. After this normalisation our strings are identical to eSpeak's in all 57 forms, and the stress position
-  always agrees. Since `i/ɪ`, `u/ʊ`, `r/ɾ` are different Kokoro tokens, the choice is confirmed by a listening
-  pilot before the inventory is frozen (see `DECISIONS.md`).
+  always agrees. Since `i/ɪ`, `u/ʊ`, `r/ɾ` are different Kokoro tokens, the choice was checked with a listening
+  pilot (see `DECISIONS.md`).
 * English: strings are copied from Kokoro's own lexicon (misaki `us_gold`, noun/verb entries).
 
 ## Kinds of contrast
@@ -55,7 +55,7 @@ provided written accents are kept in the evaluated text. Homographs need a stres
 - [x] every form is a real word with the gloss given (Treccani, DiPI, Sabatini Coletti, Hoepli; see `DECISIONS.md`)
 - [x] stressed syllable and vowel quality checked; variants documented (*méndico*)
 - [x] syllable structure checked; IT11 excluded
-- [ ] listening pilot: `i/u` vs `ɪ/ʊ` (notebook, section 1)
+- [x] listening pilot: `i/u` vs `ɪ/ʊ` (10 Dec 2026: both correct, broad /i u r/ kept; see `DECISIONS.md`)
 - [ ] listening check of the synthesis: does each Kokoro token carry the intended stress? Failures go in
       `synthesis_check.csv` (item_id, heard_stress, comment)
 
