@@ -90,7 +90,9 @@ On Colab (free T4 is enough): open [`notebooks/lost_in_tokenization.ipynb`](note
 Locally:
 
 ```bash
-pip install -e ".[tts,dev]"       # Kokoro needs Python < 3.13
+pip install -e ".[tts,dev]"
+# on Python 3.13 Kokoro must be installed without its text front end, which is not used here:
+pip install --no-deps --ignore-requires-python "kokoro==0.9.4"
 python scripts/01_synthesize.py   # ~1,350 tokens
 python scripts/02_manipulate.py   # ~6,900 transplant stimuli
 python scripts/03_measure.py      # original audio + every codec x bitrate

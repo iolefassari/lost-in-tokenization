@@ -24,7 +24,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-tts = ["kokoro>=0.9.4"]
+tts = ["kokoro>=0.9.4; python_version < '3.13'", "loguru", "attrs"]
 train = ["accelerate>=1.0"]
 dev = ["pytest"]
 

@@ -12,9 +12,41 @@ import torch
 from .phonemes import unknown_symbols
 
 
+def kmodel_class():
+    """Return ``kokoro.KModel`` without importing Kokoro's grapheme-to-phoneme stack.
+
+    ``kokoro/__init__.py`` also imports ``KPipeline``, which needs misaki and spaCy.
+    We never convert spelling to phonemes (the stimuli are given as phonemes), and
+    misaki cannot be installed on Python 3.13, which is what Colab runs. Kokoro itself
+    is installed with ``pip install --no-deps --ignore-requires-python kokoro==0.9.4``
+    and here we load only its model module.
+    """
+    import importlib
+    import importlib.util
+    import sys
+    import types
+
+    try:
+        from kokoro import KModel
+
+        return KModel
+    except ImportError:
+        pass
+    spec = importlib.util.find_spec("kokoro")
+    if spec is None or not spec.submodule_search_locations:
+        raise ImportError(
+            "Kokoro is not installed. Run: pip install --no-deps --ignore-requires-python "
+            "kokoro==0.9.4 && pip install loguru attrs"
+        )
+    stub = types.ModuleType("kokoro")  # package without its __init__, so no misaki import
+    stub.__path__ = list(spec.submodule_search_locations)
+    sys.modules["kokoro"] = stub
+    return importlib.import_module("kokoro.model").KModel
+
+
 class KokoroSynth:
     def __init__(self, repo_id: str = "hexgrad/Kokoro-82M", device: str | None = None):
-        from kokoro import KModel  # imported lazily: heavy, and only needed here
+        KModel = kmodel_class()  # imported lazily: heavy, and only needed here
 
         self.repo_id = repo_id
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
