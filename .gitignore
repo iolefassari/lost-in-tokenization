@@ -1,4 +1,7 @@
 runs/
+# results archives downloaded from Colab
+*.zip
+/results_download/
 __pycache__/
 *.egg-info/
 .pytest_cache/
