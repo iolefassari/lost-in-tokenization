@@ -15,6 +15,11 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import balanced_accuracy_score
+from sklearn.model_selection import GroupKFold
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 from .analysis import grouped_cv
 from .codecs import Codec, Encoded, frames_in
@@ -50,4 +55,40 @@ def run_probes(codec: Codec, encoded: dict[str, Encoded], rows: pd.DataFrame, nu
         n_books = 1 if mode == "level" else k
         results.append({"codec": codec.name, "mode": mode, "k": k, "dim": X.shape[1],
                         "kbps": codec.kbps(n_books) if mode == "prefix" else np.nan, **res})
+    return pd.DataFrame(results)
+
+
+def run_control_probes(codec: Codec, encoded: dict[str, Encoded], items: pd.DataFrame, levels: list[int],
+                       prefixes: list[int], n_splits: int = 5, C: float = 0.1) -> pd.DataFrame:
+    """Positive control of the extraction: can the same vectors tell the voices apart?
+
+    The probe sees the mean code vector over the target word and predicts which voice is
+    speaking (chance = 1 / number of voices), with the same linear model and the same
+    leave-words-out folds as the stress probes. Voice identity is something any codec must
+    encode, so a codec whose vectors are at chance for stress but identify the voice is being
+    read correctly and simply does not expose stress linearly; chance on both would point to
+    a bug in how the vectors are extracted.
+
+    ``items``: tokens of one language with item_id, set_id, voice and word = (t0, t1).
+    """
+    items = items[items.item_id.isin(encoded.keys())].reset_index(drop=True)
+    y, groups = items.voice.to_numpy(), items.set_id.to_numpy()
+    n_classes = len(np.unique(y))
+    results = []
+    jobs = [("level", k) for k in levels if k < codec.max_levels] + \
+           [("prefix", k) for k in prefixes if k <= codec.max_levels]
+    for mode, k in jobs:
+        feats = []
+        for r in items.itertuples():
+            enc = encoded[r.item_id]
+            emb = codec.level_embeddings(enc, k) if mode == "level" else codec.prefix_embeddings(enc, k)
+            feats.append(emb[:, frames_in(r.word[0], r.word[1], codec.frame_rate, emb.shape[1])].mean(axis=1))
+        X = np.stack(feats)
+        pred = np.empty(len(y), dtype=object)
+        for tr, te in GroupKFold(n_splits=min(n_splits, len(np.unique(groups)))).split(X, y, groups):
+            clf = make_pipeline(StandardScaler(), LogisticRegression(C=C, max_iter=5000))
+            pred[te] = clf.fit(X[tr], y[tr]).predict(X[te])
+        results.append({"codec": codec.name, "mode": mode, "k": k, "dim": X.shape[1], "n": len(y),
+                        "n_classes": n_classes, "chance": 1 / n_classes,
+                        "bal_acc": float(balanced_accuracy_score(y, pred.astype(str)))})
     return pd.DataFrame(results)

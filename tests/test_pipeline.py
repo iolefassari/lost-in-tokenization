@@ -74,6 +74,8 @@ def test_pipeline(tmp_path, monkeypatch):
         c["manip_levels"] = [8]
     cfg["probes"]["level_indices"] = [0, 7]
     cfg["probes"]["prefix_counts"] = [1, 8]
+    cfg["probes"]["control_levels"] = [0]
+    cfg["probes"]["control_prefixes"] = [8]
     cfg_path = tmp_path / "cfg.yaml"
     cfg_path.write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
     run = tmp_path / "run"
@@ -90,12 +92,17 @@ def test_pipeline(tmp_path, monkeypatch):
 
     res = run / "results"
     for f in ["surface_baseline.csv", "cue_auc.csv", "classifier.csv", "transfer.csv", "transplant.csv",
-              "probes.csv", "f0_coverage.csv", "fig_survival.png", "fig_transplant.png", "fig_probes.png"]:
+              "probes.csv", "probe_controls.csv", "f0_coverage.csv", "fig_survival.png", "fig_transplant.png", "fig_probes.png"]:
         assert (res / f).exists(), f
 
     clf = pd.read_csv(res / "classifier.csv")
     orig = clf[(clf.codec == "none") & (clf.subset == "all") & (clf.features == "all_cues")]
     assert (orig.bal_acc > 0.95).all(), orig  # toy stress cues are unmistakable
+
+    ctrl = pd.read_csv(res / "probe_controls.csv")
+    assert set(ctrl.codec) == {"encodec", "dac", "mimi"} and (ctrl.chance == 0.5).all()   # two toy voices
+    probes = pd.read_csv(res / "probes.csv")
+    assert set(probes.subset) == {"all", "segments_identical"}
 
     tp = pd.read_csv(res / "transplant.csv")
     clean = tp[tp.codec == "none"].set_index(["lang", "condition"])

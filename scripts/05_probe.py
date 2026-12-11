@@ -1,8 +1,10 @@
 """Linear probes on codec codes: in which RVQ codebook does lexical stress live?
 
 Encodes every original token with each codec and probes, per language,
-(a) each codebook alone and (b) growing prefixes of codebooks.
-Outputs runs/<name>/results/probes.csv and fig_probes.png.
+(a) each codebook alone and (b) growing prefixes of codebooks, on all contrasts and on
+the contrasts that differ only in stress. A positive control (voice identity from the
+same vectors) checks that each codec's vectors are being read correctly.
+Outputs runs/<name>/results/probes.csv, probe_controls.csv and fig_probes.png.
 """
 import argparse
 from pathlib import Path
@@ -19,7 +21,7 @@ from lostintok.analysis import contrast_index
 from lostintok.audio import load_config, load_wav
 from lostintok.codecs import load_codec
 from lostintok.data import load_pairs, nuclei_of, read_jsonl
-from lostintok.probes import run_probes
+from lostintok.probes import run_control_probes, run_probes
 
 
 def main():
@@ -39,7 +41,7 @@ def main():
     index = contrast_index(items, load_pairs(args.data)).merge(items[["item_id", "lang"]], on="item_id")
     nuclei = {r["item_id"]: nuclei_of(r) for r in items.to_dict(orient="records")}
 
-    results = []
+    results, controls = [], []
     for cname in [c for c in args.codecs.split(",") if c]:
         codec = load_codec(cname, cfg["codecs"][cname]["repo_id"])
         encoded = {r.item_id: codec.encode(load_wav(run / r.path, KOKORO_SR))
@@ -52,10 +54,17 @@ def main():
                                  pcfg["prefix_counts"], n_splits=pcfg["n_splits"], C=pcfg["C"])
                 results.append(res.assign(lang=lang, subset=subset))
                 print(res.assign(lang=lang, subset=subset).round(3).to_string(index=False))
+        for lang, its in items.groupby("lang"):
+            ctrl = run_control_probes(codec, encoded, its, pcfg.get("control_levels", [0, 7]),
+                                      pcfg.get("control_prefixes", [1, 8, 32]), n_splits=pcfg["n_splits"], C=pcfg["C"])
+            controls.append(ctrl.assign(lang=lang))
+            print("positive control (voice identity):")
+            print(ctrl.assign(lang=lang).round(3).to_string(index=False))
         del codec, encoded
 
     res = pd.concat(results, ignore_index=True)
     res.to_csv(out / "probes.csv", index=False)
+    pd.concat(controls, ignore_index=True).to_csv(out / "probe_controls.csv", index=False)
     plot(res, out / "fig_probes.png")
 
 

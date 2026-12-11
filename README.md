@@ -90,10 +90,12 @@ almost no pitch: F0 is measurable on 9% of Italian and 5% of English tokens. Eng
 codebook peak at codebook 1 and decline with depth, to 0.5–0.6 by codebooks 8–32. Mimi's first codebook, the
 "semantic" one distilled from WavLM, is the best single codebook in English (0.87) and on a par with EnCodec's
 first in Italian (0.88 each), even though its reconstruction carries almost no F0 (point 2). EnCodec's first
-codebook gives 0.77 in English. DAC is near chance
-at every level and prefix (0.47–0.64) although its reconstructions keep the cues: the information is there, but
-not linearly readable from mean code vectors. **Open control:** the semantic-codebook result could rest on vowel
-quality (English reduction, Italian open/close mid vowels); the probes on stress-only contrasts are the next run.
+codebook gives 0.77 in English. DAC is near chance at every level and prefix (0.47–0.64) although its
+reconstructions keep the cues. **Two open controls, both in the next probe run.** (a) The semantic-codebook
+result could rest on vowel quality (English reduction, Italian open/close mid vowels): the probes are repeated on
+the contrasts that differ only in stress. (b) The DAC result is not yet a finding about DAC: its single-codebook
+vectors have 8 dimensions (EnCodec 128, Mimi 256), and a positive control, voice identity read from the same
+vectors (`probe_controls.csv`), has to show that the extraction itself is sound.
 
 ![probes](results/v1/fig_probes.png)
 
@@ -157,7 +159,7 @@ Everything is written under `runs/v1/` (audio, manifests, measurements, `results
 - [x] RVQ probes (single codebook and prefixes)
 - [ ] Expert listening check of the synthetic tokens (`synthesis_check.csv`)
 - [x] First full run and results section (v1)
-- [ ] Probe control on stress-only contrasts (code ready: `05_probe.py` now reports both subsets)
+- [ ] Probe controls: stress-only contrasts, and voice identity as a positive control (code ready in `05_probe.py`)
 - [ ] **Judges**: Whisper (teacher-forced likelihood of the two spellings, on orthographically distinct pairs),
       CLAP zero-shot, an open audio-language model in forced choice with both option orders
       (position-swap stability is reported, and judges that fail a control set are excluded before the main
