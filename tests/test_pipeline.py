@@ -28,6 +28,17 @@ class ToyKokoro:
         return toy_synth(ps, voice, speed)
 
 
+def randomise_codebooks(model, scale=0.05):
+    """Freshly initialised EnCodec and Mimi models have all-zero codebooks: every frame gets the same code,
+    and nothing downstream depends on the audio. Random entries make the codes follow the input."""
+    import torch
+
+    for name, buffer in model.named_buffers():
+        if name.endswith("codebook.embed") or name.endswith("codebook.embed_sum"):
+            buffer.copy_(scale * torch.randn_like(buffer))
+    return model
+
+
 def tiny_codec(name, repo_id=None, device=None):
     import torch
     import transformers as T
@@ -36,16 +47,17 @@ def tiny_codec(name, repo_id=None, device=None):
     if name == "encodec":
         cfg = T.EncodecConfig(sampling_rate=24000, target_bandwidths=[1.5, 3.0, 6.0, 12.0, 24.0], num_filters=8,
                               hidden_size=16, codebook_dim=16, num_lstm_layers=1)
-        return codecs_mod.EncodecCodec(T.EncodecModel(cfg), "cpu")
+        return codecs_mod.EncodecCodec(randomise_codebooks(T.EncodecModel(cfg), scale=0.01), "cpu")  # latents are small
     if name == "dac":
-        cfg = T.DacConfig(sampling_rate=24000, hop_length=320, downsampling_ratios=[2, 4, 5, 8],
-                          upsampling_ratios=[8, 5, 4, 2], encoder_hidden_size=8, decoder_hidden_size=32,
-                          hidden_size=64, n_codebooks=32, codebook_dim=8)
+        # like the configuration file of descript/dac_24khz: the right strides and a stale hop_length of 512
+        cfg = T.DacConfig.from_dict(dict(sampling_rate=24000, hop_length=512, downsampling_ratios=[2, 4, 5, 8],
+                                         encoder_hidden_size=8, decoder_hidden_size=32, n_codebooks=32,
+                                         codebook_dim=8))
         return codecs_mod.DacCodec(T.DacModel(cfg), "cpu")
     cfg = T.MimiConfig(hidden_size=64, upsample_groups=64, num_filters=8, num_hidden_layers=1, num_attention_heads=4,
                        num_key_value_heads=4, head_dim=16, intermediate_size=64, codebook_dim=32, num_quantizers=32,
                        vector_quantization_hidden_dimension=32, sliding_window=50)
-    return codecs_mod.MimiCodec(T.MimiModel(cfg), "cpu")
+    return codecs_mod.MimiCodec(randomise_codebooks(T.MimiModel(cfg)), "cpu")
 
 
 def run_script(name, *args):
@@ -87,6 +99,8 @@ def test_pipeline(tmp_path, monkeypatch):
     run_script("01_synthesize.py", *common, "--data", str(data))
     run_script("02_manipulate.py", *common)
     run_script("03_measure.py", *common, "--save-audio", "2")
+    run_script("03b_check_codec_timing.py", "--run", str(run))
+    run_script("00_check_alignment.py", "--run", str(run), "--manifest", "items_manip.jsonl")
     run_script("04_analyze.py", "--data", str(data), "--run", str(run))
     run_script("05_probe.py", *common, "--data", str(data))
 
@@ -94,6 +108,27 @@ def test_pipeline(tmp_path, monkeypatch):
     for f in ["surface_baseline.csv", "cue_auc.csv", "classifier.csv", "transfer.csv", "transplant.csv",
               "probes.csv", "probe_controls.csv", "f0_coverage.csv", "fig_survival.png", "fig_transplant.png", "fig_probes.png"]:
         assert (res / f).exists(), f
+
+    # bitrates come from the nominal frame rates, for DAC too (its configuration carries a stale hop length)
+    kbps = pd.read_csv(res / "cue_auc.csv").groupby(["codec", "k"]).kbps.first()
+    assert kbps[("dac", 8)] == pytest.approx(6.0) and kbps[("encodec", 8)] == pytest.approx(6.0)
+    assert kbps[("mimi", 8)] == pytest.approx(1.1)
+    probes_kbps = pd.read_csv(res / "probes.csv").query("mode == 'prefix'").groupby(["codec", "k"]).kbps.first()
+    assert probes_kbps[("dac", 8)] == pytest.approx(6.0)
+
+    timing = pd.read_csv(res / "codec_timing.csv")
+    assert set(timing.codec) == {"encodec", "dac", "mimi"} and (timing.n == 2).all()
+    # the probe script tests the time axis of every codec with a test sound before it reads any token
+    frames = pd.read_csv(res / "codec_frames.csv").set_index("codec")
+    assert set(frames.index) == {"encodec", "dac", "mimi"} and frames.as_expected.all(), frames
+    assert frames.frame_rate["dac"] == pytest.approx(75.0) and frames.frame_rate["mimi"] == pytest.approx(12.5)
+    # the boundaries of the transplant stimuli were moved with the durations: voicing meets them as it does
+    # in the resynthesis without any change (the toy consonants give the pitch tracker a small offset of its own)
+    manip = pd.read_csv(res / "alignment_check_manip.csv")
+    assert set(manip.condition) == {"resynth", "f0", "dur", "int", "all"}
+    offsets = manip.pivot_table(index=["lang", "kind"], columns="condition", values="median")
+    for condition in ["f0", "dur", "int", "all"]:
+        assert ((offsets[condition] - offsets["resynth"]).abs() <= 0.015).all(), offsets
 
     clf = pd.read_csv(res / "classifier.csv")
     orig = clf[(clf.codec == "none") & (clf.subset == "all") & (clf.features == "all_cues")]

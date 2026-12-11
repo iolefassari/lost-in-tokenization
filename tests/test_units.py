@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from lostintok.acoustics import Tracks
-from lostintok.alignment import KOKORO_SR, LEAD_S, char_times, segment_intervals, span_time
+from lostintok.alignment import KOKORO_SR, LEAD_S, char_times, envelope_lag, segment_intervals, span_time
 from lostintok.data import load_carriers, load_pairs, plan_items
 from lostintok.manipulate import CONDITIONS, SegmentMismatch, transplant
 from lostintok.phonemes import build_sentence, check_stress_mark_placement, parse_syllables, primary_stress, segments
@@ -137,3 +137,31 @@ def test_alignment_check_finds_the_lead(tmp_path):
         windows = pd.read_csv(run / "results" / "alignment_check_windows.csv")
         best = windows.loc[windows.voiced_share.idxmax(), "shift_s"]
         assert abs(best - expected) <= 0.025
+
+
+def test_envelope_lag_finds_a_shift():
+    wav, _ = toy_synth("dˈiko ankˈora di nuˈɔvo.")
+    shift = int(0.037 * KOKORO_SR)
+    late = np.concatenate([np.zeros(shift, dtype=np.float32), wav])[: len(wav)]
+    assert envelope_lag(wav, late) == pytest.approx(0.037, abs=0.002)
+    assert envelope_lag(late, wav) == pytest.approx(-0.037, abs=0.002)
+    noisy = wav + 0.01 * np.random.default_rng(0).standard_normal(len(wav)).astype(np.float32)
+    assert envelope_lag(wav, noisy) == pytest.approx(0.0, abs=0.002)
+
+
+def test_classifiers_survive_a_condition_without_measurable_tokens():
+    """A reconstruction without pitch gives no F0 for any token: the scores are NaN, the run goes on."""
+    import pandas as pd
+
+    from lostintok.analysis import grouped_cv, grouped_transfer
+
+    good = pd.DataFrame({"set_id": list("aabbccdd"), "label": [0, 1] * 4, "x": [-1.0, 1.0] * 4})
+    empty = good.assign(x=np.nan)
+    assert grouped_cv(good, ["x"])["bal_acc"] == 1.0
+    res = grouped_cv(empty, ["x"])
+    assert res["n"] == 0 and res["n_dropped_nan"] == 8 and np.isnan(res["bal_acc"]) and np.isnan(res["auc"])
+    one_word = good[good.set_id == "a"]
+    assert grouped_cv(one_word, ["x"])["n"] == 0
+    assert grouped_transfer(good, good, ["x"])["bal_acc"] == 1.0
+    res = grouped_transfer(good, empty, ["x"])
+    assert res["n"] == 0 and np.isnan(res["bal_acc"])

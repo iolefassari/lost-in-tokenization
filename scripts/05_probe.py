@@ -3,8 +3,9 @@
 Encodes every original token with each codec and probes, per language,
 (a) each codebook alone and (b) growing prefixes of codebooks, on all contrasts and on
 the contrasts that differ only in stress. A positive control (voice identity from the
-same vectors) checks that each codec's vectors are being read correctly.
-Outputs runs/<name>/results/probes.csv, probe_controls.csv and fig_probes.png.
+same vectors) checks that each codec's vectors carry information, and a test sound checks
+that they are read at the right time (codec_frames.csv).
+Outputs runs/<name>/results/probes.csv, probe_controls.csv, codec_frames.csv and fig_probes.png.
 """
 import argparse
 from pathlib import Path
@@ -19,7 +20,7 @@ import matplotlib.pyplot as plt
 from lostintok.alignment import KOKORO_SR
 from lostintok.analysis import contrast_index
 from lostintok.audio import load_config, load_wav
-from lostintok.codecs import load_codec
+from lostintok.codecs import ONSET_ERROR_S, ONSET_TOLERANCE_S, burst_onset_offset, load_codec
 from lostintok.data import load_pairs, nuclei_of, read_jsonl
 from lostintok.probes import run_control_probes, run_probes
 
@@ -41,9 +42,21 @@ def main():
     index = contrast_index(items, load_pairs(args.data)).merge(items[["item_id", "lang"]], on="item_id")
     nuclei = {r["item_id"]: nuclei_of(r) for r in items.to_dict(orient="records")}
 
-    results, controls = [], []
+    results, controls, timing = [], [], []
     for cname in [c for c in args.codecs.split(",") if c]:
         codec = load_codec(cname, cfg["codecs"][cname]["repo_id"])
+        # self-test of the time axis: the codes must react to a sound in the frame where the sound starts
+        offset = burst_onset_offset(codec)
+        frame = 1 / codec.frame_rate
+        expected = abs(offset) <= max(frame, ONSET_TOLERANCE_S)
+        print(f"{cname}: {codec.frame_rate:g} code frames per second, {codec.kbps(1):.3f} kbps per codebook; "
+              f"the codes react {1000 * offset:+.0f} ms from the start of a test sound (one frame is "
+              f"{1000 * frame:.0f} ms)" + ("" if expected else "  <-- more than expected: look at this before the probes"))
+        timing.append({"codec": cname, "frame_rate": codec.frame_rate, "frame_ms": 1000 * frame,
+                       "onset_offset_ms": 1000 * offset, "as_expected": expected})
+        if not abs(offset) <= ONSET_ERROR_S:
+            raise RuntimeError(f"{cname}: the codes react {1000 * offset:+.0f} ms from the start of a test sound: "
+                               "time intervals are not mapped to the right code frames")
         encoded = {r.item_id: codec.encode(load_wav(run / r.path, KOKORO_SR))
                    for r in tqdm(items.itertuples(), total=len(items), desc=f"encode {cname}")}
         for lang, rows in index.groupby("lang"):
@@ -65,6 +78,7 @@ def main():
     res = pd.concat(results, ignore_index=True)
     res.to_csv(out / "probes.csv", index=False)
     pd.concat(controls, ignore_index=True).to_csv(out / "probe_controls.csv", index=False)
+    pd.DataFrame(timing).round(2).to_csv(out / "codec_frames.csv", index=False)
     plot(res, out / "fig_probes.png")
 
 

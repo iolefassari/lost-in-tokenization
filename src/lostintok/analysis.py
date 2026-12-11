@@ -120,16 +120,26 @@ def _clf(C: float = 1.0):
 
 def grouped_cv(df: pd.DataFrame, features: list[str], label: str = "label", group: str = "set_id",
                n_splits: int = 5, C: float = 1.0) -> dict:
-    """Leave-words-out cross-validation of a logistic classifier."""
+    """Leave-words-out cross-validation of a logistic classifier.
+
+    Rows with a missing feature are left out and counted. If what is left cannot be cross-validated
+    (fewer than two words, or one class only: a reconstruction without pitch, for example) the scores
+    are NaN and ``n`` is 0.
+    """
     d = df.dropna(subset=list(features) + [label])
     X, y, g = d[list(features)].to_numpy(float), d[label].to_numpy(int), d[group].to_numpy()
+    nothing = {"n": 0, "n_dropped_nan": int(len(df) - len(d)), "bal_acc": np.nan, "auc": np.nan}
     n_splits = min(n_splits, len(np.unique(g)))
+    if n_splits < 2 or len(np.unique(y)) < 2:
+        return nothing
     proba = np.full(len(d), np.nan)
     for tr, te in GroupKFold(n_splits=n_splits).split(X, y, g):
         if len(np.unique(y[tr])) < 2:
             continue
         proba[te] = _clf(C).fit(X[tr], y[tr]).predict_proba(X[te])[:, 1]
     ok = ~np.isnan(proba)
+    if not ok.any():
+        return nothing
     return {
         "n": int(ok.sum()),
         "n_dropped_nan": int(len(df) - len(d)),
@@ -146,6 +156,9 @@ def grouped_transfer(train: pd.DataFrame, test: pd.DataFrame, features: list[str
     te_d = test.dropna(subset=list(features) + [label])
     sets = np.array(sorted(set(tr_d[group]) | set(te_d[group])))
     n_splits = min(n_splits, len(sets))
+    nothing = {"n": 0, "bal_acc": np.nan, "auc": np.nan}
+    if n_splits < 2 or len(te_d) == 0:
+        return nothing
     y_all, p_all = [], []
     for _, te_sets_idx in GroupKFold(n_splits=n_splits).split(sets, groups=sets):
         te_sets = set(sets[te_sets_idx])
@@ -156,6 +169,8 @@ def grouped_transfer(train: pd.DataFrame, test: pd.DataFrame, features: list[str
         clf = _clf(C).fit(a[list(features)].to_numpy(float), a[label].to_numpy(int))
         p_all.append(clf.predict_proba(b[list(features)].to_numpy(float))[:, 1])
         y_all.append(b[label].to_numpy(int))
+    if not y_all:
+        return nothing
     y, p = np.concatenate(y_all), np.concatenate(p_all)
     return {"n": len(y), "bal_acc": float(balanced_accuracy_score(y, p > 0.5)),
             "auc": float(roc_auc_score(y, p)) if len(np.unique(y)) == 2 else np.nan}

@@ -80,6 +80,21 @@ chance is 0.5. Tables and figures are in [`results/v2/`](results/v2).
 > in two places: F0 is a weaker cue than v1 showed, and the cue transplant now points to duration. The v1 tables are
 > kept in [`results/v1/`](results/v1) for the record.
 
+> **Error in the DAC rows, being corrected** (found on 11 December 2026, after v2 was uploaded). The code took
+> DAC's frame rate from a stale field in the configuration file of `descript/dac_24khz` (512 samples per frame). The
+> model's strides give 320 samples, that is 75 frames per second. Two things follow, in v1 and in v2:
+>
+> 1. **The DAC probes are withdrawn.** They read the code vectors too early: at five eighths of the time of each
+>    vowel, counted from the start of the file. The DAC curves in the probe figure and the DAC rows of `probes.csv`
+>    are not valid. The voice-identity control did not catch this: a voice can be told from any frame.
+> 2. **DAC's bitrates are mislabelled.** The tables and the survival figure give 0.94 to 15 kbps for 2 to 32
+>    codebooks; the right values are 1.5 to 24 kbps, the same as EnCodec.
+>
+> What does not change: the accuracies after a DAC round trip (point 2), which are measured on the decoded audio,
+> and everything about EnCodec and Mimi. The code is fixed. It now checks, each time a waveform is encoded, that
+> the number of code frames matches the frame rate, and, before the probes read any token, that the codes react
+> to a test sound in the frame where the sound starts (`codec_frames.csv`). The probes are being rerun.
+
 **1. The stimuli carry the contrast, mainly through duration.** A logistic classifier on cue differences recovers
 the stressed syllable with 0.99 accuracy in Italian and 0.92 in English (0.98 / 0.79 on contrasts that differ only
 in stress). Duration is the strongest single cue in both languages (AUC 0.89 in Italian, 0.94 in English), followed
@@ -91,7 +106,7 @@ Italian cue (AUC 0.95).
 **2. Survival: what F0 and intensity carry passes through all three codecs.** With F0 and intensity alone (duration
 is preserved by construction, see Limitations) the original audio gives 0.73 in Italian and 0.71 in English. After a
 codec round trip Italian stays between 0.73 and 0.77 at every bitrate of EnCodec (from 1.5 kbps), DAC (from
-0.94 kbps) and Mimi (from 2 codebooks, 0.28 kbps). English stays between 0.67 and 0.73; the lowest values are
+1.5 kbps) and Mimi (from 2 codebooks, 0.28 kbps). English stays between 0.67 and 0.73; the lowest values are
 EnCodec at 1.5–3 kbps (0.67–0.68) and Mimi at 0.28 kbps (0.68). With the semantic codebook alone, Mimi's
 reconstruction has almost no pitch: F0 is measurable on 10% of Italian and 5% of English tokens. Since F0 and
 intensity carry less of the contrast than v1 suggested (0.73 against 0.89 in Italian), this test has less room to
@@ -101,19 +116,19 @@ show a loss.
 
 **3. Localisation: stress is most readable from Mimi's semantic codebook, and in Italian not through the vowels.**
 Linear probes on a single codebook peak at codebook 1 and decline with depth, to about 0.5 by codebooks 8–32.
-Mimi's first codebook, the "semantic" one distilled from WavLM, is the best single codebook in both languages (0.91
-in Italian, 0.88 in English), although its reconstruction carries almost no F0 (point 2). EnCodec's first codebook
-gives 0.85 in English but 0.74 in Italian. DAC stays between 0.46 and 0.61 at every level and prefix. The two
-controls announced in v1 are now in:
+Mimi's first codebook, the "semantic" one distilled from WavLM, gives 0.91 in Italian and 0.88 in English, although
+its reconstruction carries almost no F0 (point 2). EnCodec's first codebook gives 0.85 in English but 0.74 in
+Italian. DAC is left out of this comparison until its probes are rerun (see the note above). The two controls
+announced in v1 are now in:
 
 - **Stress-only contrasts.** On the 17 Italian contrasts whose segments are identical, Mimi's first codebook still
   gives 0.90 (0.89–0.96 with more codebooks), so its Italian result does not rest on vowel quality. Only 4 English
   contrasts have identical segments; on them Mimi's first codebook gives 0.56 and EnCodec's 0.69. The English result
   may rest on vowel reduction, and 4 contrasts are too few to say more.
-- **Voice identity**, read from the same vectors as a positive control. DAC's first codebook (8 dimensions)
-  identifies the 8 English voices with 0.78 accuracy (chance 0.125; EnCodec 0.72, Mimi 0.47) and the two Italian
-  voices with 0.96. The extraction works: DAC's reconstructions keep the stress cues (point 2), but its code vectors
-  do not make stress linearly readable in these windows.
+- **Voice identity**, read from the same vectors as a positive control. EnCodec's first codebook identifies the 8
+  English voices with 0.72 accuracy and Mimi's with 0.47 (chance 0.125); for the two Italian voices they give 0.99
+  and 0.82. This control has a limit, which the DAC error exposed: it is passed wherever the vectors are read (DAC
+  scored 0.78 while its frames were misread), so it says nothing about timing. Timing is now checked on its own.
 
 ![probes](results/v2/fig_probes.png)
 
@@ -144,7 +159,8 @@ src/lostintok/
   analysis.py        contrast rows, leave-words-out classifiers, transfer, surface baseline
   probes.py          per-codebook and prefix linear probes
 scripts/01-05        synthesize → manipulate → measure → analyze → probe
-scripts/00           check of the alignment against the audio (run after 01)
+scripts/00           check of the alignment against the audio (run after 01; also on the transplant stimuli)
+scripts/03b          check that codec reconstructions are not shifted in time (run after 03)
 notebooks/           Colab notebook (T4) running the whole pipeline
 tests/               unit tests + an offline end-to-end run (toy synthesizer, tiny random codecs)
 ```
@@ -183,6 +199,8 @@ measured with the uncorrected alignment.
 - [x] First full run and results section (v1)
 - [x] Alignment checked against the audio and corrected; full rerun (v2), which replaces v1
 - [x] Probe controls: stress-only contrasts, and voice identity as a positive control
+- [ ] **Rerun the probes with DAC's corrected frame rate**, with the timing checks (`00` on the transplant stimuli,
+      `03b` on the codec reconstructions)
 - [ ] **Judges**: Whisper (teacher-forced likelihood of the two spellings, on orthographically distinct pairs),
       CLAP zero-shot, an open audio-language model in forced choice with both option orders
       (position-swap stability is reported, and judges that fail a control set are excluded before the main

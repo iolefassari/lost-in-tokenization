@@ -19,6 +19,7 @@ import matplotlib.pyplot as plt
 
 from lostintok.acoustics import CUES
 from lostintok.analysis import contrast_rows, cue_auc, donor_following, grouped_cv, grouped_transfer, surface_baseline
+from lostintok.codecs import nominal_kbps
 from lostintok.data import load_pairs, read_jsonl
 
 FEATURES = {
@@ -47,7 +48,10 @@ def main():
     items = items[META]
     syl = pd.read_csv(run / "measures_syl.csv").drop(columns=["kbps"])
     word = pd.read_csv(run / "measures_word.csv")
-    kbps = word[["codec", "k", "kbps"]].drop_duplicates()
+    # Bitrates are recomputed from the codec and the number of codebooks, not read from the measurements:
+    # runs measured before 12 December 2026 stored a wrong bitrate for DAC (see lostintok.codecs.NOMINAL)
+    kbps = word[["codec", "k"]].drop_duplicates()
+    kbps["kbps"] = [float("nan") if c == "none" else nominal_kbps(c, k) for c, k in zip(kbps.codec, kbps.k)]
 
     rows = contrast_rows(items, syl, pairs)
     rows = rows.merge(word.drop(columns=["kbps"]), on=["item_id", "codec", "k"], how="left")

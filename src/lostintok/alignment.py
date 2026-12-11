@@ -70,3 +70,30 @@ def segment_intervals(ps: str, times: np.ndarray, total_dur: float) -> list[tupl
         out.append((c, start, float(times[k, 1])))
     out.append(("<tail>", float(times[-1, 1]), float(total_dur)))
     return out
+
+
+def envelope_lag(reference: np.ndarray, other: np.ndarray, sr: int = KOKORO_SR, max_lag_s: float = 0.2,
+                 step_s: float = 0.001, window_s: float = 0.005) -> float:
+    """Seconds by which ``other`` is late with respect to ``reference`` (negative: early).
+
+    The two waveforms are compared through their amplitude envelopes (RMS in short windows), so the
+    estimate also works when ``other`` is a codec reconstruction whose fine structure differs from the
+    original. Used to check that a codec round trip does not move the speech in time, which the
+    measurements on reconstructed audio take for granted.
+    """
+    step, win = int(round(step_s * sr)), int(round(window_s * sr))
+
+    def envelope(x):
+        x = np.asarray(x, dtype=np.float64)
+        power = np.concatenate([[0.0], np.cumsum(x ** 2)])
+        starts = np.arange(0, len(x) - win + 1, step)
+        e = np.sqrt((power[starts + win] - power[starts]) / win)
+        return e - e.mean()
+
+    a, b = envelope(reference), envelope(other)
+    n = min(len(a), len(b))
+    a, b = a[:n], b[:n]
+    max_lag = int(round(max_lag_s / step_s))
+    lags = np.arange(-max_lag, max_lag + 1)
+    scores = [float(np.dot(a[max(0, -lag): n - max(0, lag)], b[max(0, lag): n - max(0, -lag)])) for lag in lags]
+    return float(lags[int(np.argmax(scores))] * step_s)

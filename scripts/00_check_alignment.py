@@ -11,6 +11,11 @@ With the correction in ``lostintok.alignment`` both should point to zero. On a r
 correction (v1) they point to about -50 ms.
 
     python scripts/00_check_alignment.py --run runs/v2
+    python scripts/00_check_alignment.py --run runs/v2 --manifest items_manip.jsonl   # cue-transplant stimuli
+
+For the cue-transplant stimuli the boundaries have been moved by the manipulation (the durations of
+another token are imposed), so this also checks that they were moved to the right place. Results are
+given per condition.
 """
 import argparse
 import sys
@@ -43,12 +48,17 @@ def main(argv=None):
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--run", required=True)
+    ap.add_argument("--manifest", default="items.jsonl", help="items.jsonl (original tokens) or items_manip.jsonl")
     ap.add_argument("--n", type=int, default=300, help="number of tokens to check")
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args(argv)
     run = Path(args.run)
-    items = read_jsonl(run / "items.jsonl")
+    items = read_jsonl(run / args.manifest)
+    if "condition" not in items.columns:
+        items["condition"] = "orig"
     items = items.sample(min(args.n, len(items)), random_state=args.seed)
+    by = ["lang"] if items.condition.nunique() == 1 else ["lang", "condition"]
+    suffix = "" if args.manifest == "items.jsonl" else "_" + Path(args.manifest).stem.replace("items_", "")
 
     errors, windows = [], []
     for it in items.to_dict(orient="records"):
@@ -63,29 +73,32 @@ def main(argv=None):
             if len(found[kind]):
                 error = float(found[kind][np.argmin(np.abs(found[kind] - stored))] - stored)
                 if abs(error) < SEARCH_S:
-                    errors.append({"lang": it["lang"], "voice": it["voice"], "kind": kind, "error_s": error})
+                    errors.append({"lang": it["lang"], "condition": it["condition"], "voice": it["voice"],
+                                   "kind": kind, "error_s": error})
         for a, b in it["nuclei"].values():
             for shift in SHIFTS:
                 in_f, in_i = (ft >= a + shift) & (ft < b + shift), (it_t >= a + shift) & (it_t < b + shift)
                 if in_f.any() and in_i.any():
-                    windows.append({"lang": it["lang"], "shift_s": shift, "voiced_share": voiced[in_f].mean(),
+                    windows.append({"lang": it["lang"], "condition": it["condition"], "shift_s": shift,
+                                    "voiced_share": voiced[in_f].mean(),
                                     "level_db_below_peak": db.max() - db[in_i].mean()})
     errors, windows = pd.DataFrame(errors), pd.DataFrame(windows)
-    by_kind = errors.groupby(["lang", "kind"]).error_s.agg(n="size", median="median").round(4).reset_index()
-    by_shift = windows.groupby(["lang", "shift_s"])[["voiced_share", "level_db_below_peak"]].mean().round(3).reset_index()
+    by_kind = errors.groupby(by + ["kind"]).error_s.agg(n="size", median="median").round(4).reset_index()
+    by_shift = windows.groupby(by + ["shift_s"])[["voiced_share", "level_db_below_peak"]].mean().round(3).reset_index()
     out = run / "results"
     out.mkdir(parents=True, exist_ok=True)
-    by_kind.to_csv(out / "alignment_check.csv", index=False)
-    by_shift.to_csv(out / "alignment_check_windows.csv", index=False)
+    by_kind.to_csv(out / f"alignment_check{suffix}.csv", index=False)
+    by_shift.to_csv(out / f"alignment_check_windows{suffix}.csv", index=False)
 
     print(f"{len(items)} tokens\n\n1. Voicing against the stored boundaries (seconds; negative = the audio is early)")
     print(by_kind.to_string(index=False))
     print("\n2. Nucleus windows moved earlier (-) or later (+): share of voiced frames, level below the peak (dB)")
     print(by_shift.to_string(index=False))
-    best = by_shift.loc[by_shift.groupby("lang").voiced_share.idxmax()].set_index("lang").shift_s
+    best = by_shift.loc[by_shift.groupby(by).voiced_share.idxmax()].set_index(by).shift_s
     median = errors.error_s.median()
     print(f"\nmedian error {median * 1000:+.0f} ms; nuclei are most voiced at a shift of "
-          + ", ".join(f"{int(round(s * 1000)):+d} ms ({lang})" for lang, s in best.items()))
+          + ", ".join(f"{int(round(s * 1000)):+d} ms ({' '.join(key) if isinstance(key, tuple) else key})"
+                      for key, s in best.items()))
     if abs(median) > 0.02:
         print("The stored boundaries are off by more than 20 ms: this run was made without the correction.")
 
