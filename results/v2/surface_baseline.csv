@@ -1,0 +1,5 @@
+lang,subset,features,n,n_dropped_nan,bal_acc,auc
+en,all,"['word_dur_ms', 'utt_dur_ms', 'word_f0_hz', 'word_int_db', 'word_centroid_hz']",640,0,0.5671875,0.567646484375
+en,segments_identical,"['word_dur_ms', 'utt_dur_ms', 'word_f0_hz', 'word_int_db', 'word_centroid_hz']",128,0,0.5625,0.548095703125
+it,all,"['word_dur_ms', 'utt_dur_ms', 'word_f0_hz', 'word_int_db', 'word_centroid_hz']",720,0,0.5069444444444444,0.5117438271604938
+it,segments_identical,"['word_dur_ms', 'utt_dur_ms', 'word_f0_hz', 'word_int_db', 'word_centroid_hz']",408,0,0.5245098039215687,0.5264321414840446

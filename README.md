@@ -66,57 +66,65 @@ that alternate in a pair.
 - Probes are linear (logistic regression on mean code vectors per nucleus): a high score means stress is
   *linearly readable*, not merely present somewhere.
 
-## Results (v1, 10 December 2026)
+## Results (v2, 11 December 2026)
 
-> **Correction under way (11 December 2026).** The v1 run took the phoneme boundaries from Kokoro's predicted
-> durations as they are. A check against the audio shows that the sounds come about 50 ms earlier: in v1 the window
-> of a syllable nucleus (100 ms in the median) covered the second half of the vowel and the start of what follows.
-> Moved 50 ms earlier, the windows hold 91% voiced frames instead of 71% in English and 87% instead of 76% in
-> Italian (150 tokens; `scripts/00_check_alignment.py`). The alignment is now corrected and the pipeline is being
-> rerun as v2. **Every number below was computed on the late windows and may change.** In a first look at 120
-> tokens, the correction lowers the stressed-minus-unstressed difference in level from 6.9 to 3.0 dB in Italian
-> (2.6 to 1.9 dB in English) and in mean F0 from 2.2 to 1.2 semitones in Italian (1.5 to 1.6 in English).
-
-Synthetic speech: 1,324 tokens (684 Italian, 640 English) and 6,764 cue-transplant stimuli; three codecs at every
+Synthetic speech: 1,324 tokens (684 Italian, 640 English) and their cue-transplant versions; three codecs at every
 bitrate listed above. All scores are balanced accuracies on **unseen words** (leave-words-out cross-validation);
-chance is 0.5. Tables are in [`results/v1/`](results/v1).
+chance is 0.5. Tables and figures are in [`results/v2/`](results/v2).
 
-**1. The stimuli carry the contrast, and only through the intended cues.** A logistic classifier on cue
-differences recovers the stressed syllable with 0.99 accuracy in Italian and 0.89 in English (0.98 / 0.87 on
-contrasts that differ only in stress). Kokoro marks Italian stress mainly with the F0 peak (single-cue AUC 0.95)
-and duration (0.89), English stress mainly with duration (0.94; F0 peak 0.81). Intensity is weak in both
-(0.66–0.67). The stress-blind surface baseline is at chance for Italian (0.52) and slightly above it for English
-(0.57), consistent with vowel reduction leaking into word-level features.
+> **v2 replaces v1.** The first run (v1, 10 December) took the phoneme boundaries from Kokoro's predicted durations
+> as they are. Checked against the audio, the sounds come about 50 ms earlier, so v1 measured the second half of
+> each vowel and the start of what follows. v2 corrects the alignment: the median distance between the boundaries
+> and the starts and stops of voicing is now at most 10 ms, and the nucleus windows hold the most voicing where they
+> are (89% voiced frames in English, 85% in Italian; `alignment_check*.csv`). English changes little. Italian changes
+> in two places: F0 is a weaker cue than v1 showed, and the cue transplant now points to duration. The v1 tables are
+> kept in [`results/v1/`](results/v1) for the record.
 
-**2. Survival: F0 and intensity cues pass through EnCodec and DAC at every bitrate; Mimi needs four codebooks.**
-Using F0 and intensity only (duration is preserved by construction, see Limitations), Italian stays at its
-original level (0.89) after EnCodec from 1.5 kbps and DAC from 0.94 kbps (0.87–0.90). Mimi reaches it with 4–8
-codebooks (0.55–1.1 kbps; 0.86 with 16–32), drops to 0.78 with two, and with the semantic codebook alone the reconstruction has
-almost no pitch: F0 is measurable on 9% of Italian and 5% of English tokens. English is lower to begin with
-(0.73) and shows a small loss with EnCodec at 1.5–6 kbps (0.67–0.69).
+**1. The stimuli carry the contrast, mainly through duration.** A logistic classifier on cue differences recovers
+the stressed syllable with 0.99 accuracy in Italian and 0.92 in English (0.98 / 0.79 on contrasts that differ only
+in stress). Duration is the strongest single cue in both languages (AUC 0.89 in Italian, 0.94 in English), followed
+by the F0 peak (0.83 / 0.79). Intensity is at chance in Italian (0.52) and moderate in English (0.73). The
+stress-blind surface baseline is at chance for Italian (0.51) and slightly above it for English (0.57), consistent
+with vowel reduction leaking into word-level features. With the late windows of v1 the F0 peak looked like the main
+Italian cue (AUC 0.95).
 
-![survival](results/v1/fig_survival.png)
+**2. Survival: what F0 and intensity carry passes through all three codecs.** With F0 and intensity alone (duration
+is preserved by construction, see Limitations) the original audio gives 0.73 in Italian and 0.71 in English. After a
+codec round trip Italian stays between 0.73 and 0.77 at every bitrate of EnCodec (from 1.5 kbps), DAC (from
+0.94 kbps) and Mimi (from 2 codebooks, 0.28 kbps). English stays between 0.67 and 0.73; the lowest values are
+EnCodec at 1.5–3 kbps (0.67–0.68) and Mimi at 0.28 kbps (0.68). With the semantic codebook alone, Mimi's
+reconstruction has almost no pitch: F0 is measurable on 10% of Italian and 5% of English tokens. Since F0 and
+intensity carry less of the contrast than v1 suggested (0.73 against 0.89 in Italian), this test has less room to
+show a loss.
 
-**3. Localisation: stress is most linearly readable from the first codebook.** Linear probes on a single
-codebook peak at codebook 1 and decline with depth, to 0.5–0.6 by codebooks 8–32. Mimi's first codebook, the
-"semantic" one distilled from WavLM, is the best single codebook in English (0.87) and on a par with EnCodec's
-first in Italian (0.88 each), even though its reconstruction carries almost no F0 (point 2). EnCodec's first
-codebook gives 0.77 in English. DAC is near chance at every level and prefix (0.47–0.64) although its
-reconstructions keep the cues. **Two open controls, both in the next probe run.** (a) The semantic-codebook
-result could rest on vowel quality (English reduction, Italian open/close mid vowels): the probes are repeated on
-the contrasts that differ only in stress. (b) The DAC result is not yet a finding about DAC: its single-codebook
-vectors have 8 dimensions (EnCodec 128, Mimi 256), and a positive control, voice identity read from the same
-vectors (`probe_controls.csv`), has to show that the extraction itself is sound.
+![survival](results/v2/fig_survival.png)
 
-![probes](results/v1/fig_probes.png)
+**3. Localisation: stress is most readable from Mimi's semantic codebook, and in Italian not through the vowels.**
+Linear probes on a single codebook peak at codebook 1 and decline with depth, to about 0.5 by codebooks 8–32.
+Mimi's first codebook, the "semantic" one distilled from WavLM, is the best single codebook in both languages (0.91
+in Italian, 0.88 in English), although its reconstruction carries almost no F0 (point 2). EnCodec's first codebook
+gives 0.85 in English but 0.74 in Italian. DAC stays between 0.46 and 0.61 at every level and prefix. The two
+controls announced in v1 are now in:
 
-**4. Cue weighting: English follows duration, Italian needs F0 and duration together.** A classifier trained
-on natural tokens sides with the donor of a single transplanted cue in 75% of English cases for duration, 21% for
-F0 and 14% for intensity; in Italian 55% for F0, 29% for duration and 2% for intensity. All three cues together:
-91% / 99%. Resynthesis alone changes nothing (0.89 / 0.99, as on the original audio), and at the codecs'
-operating points (EnCodec 6 kbps, DAC 8 codebooks, Mimi 1.1 kbps) every value stays within 0.05 of the original.
+- **Stress-only contrasts.** On the 17 Italian contrasts whose segments are identical, Mimi's first codebook still
+  gives 0.90 (0.89–0.96 with more codebooks), so its Italian result does not rest on vowel quality. Only 4 English
+  contrasts have identical segments; on them Mimi's first codebook gives 0.56 and EnCodec's 0.69. The English result
+  may rest on vowel reduction, and 4 contrasts are too few to say more.
+- **Voice identity**, read from the same vectors as a positive control. DAC's first codebook (8 dimensions)
+  identifies the 8 English voices with 0.78 accuracy (chance 0.125; EnCodec 0.72, Mimi 0.47) and the two Italian
+  voices with 0.96. The extraction works: DAC's reconstructions keep the stress cues (point 2), but its code vectors
+  do not make stress linearly readable in these windows.
 
-![transplant](results/v1/fig_transplant.png)
+![probes](results/v2/fig_probes.png)
+
+**4. Cue weighting: both languages follow duration.** A classifier trained on natural tokens sides with the donor of
+a single transplanted cue in 71% of English cases for duration, 16% for F0 and 14% for intensity; in Italian in 77%
+for duration, 14% for F0 and 2% for intensity. All three cues together: 89% / 96%. Resynthesis alone barely changes
+the classifier (0.91 / 0.99, against 0.92 / 0.99 on the original audio), and at the codecs' operating points
+(EnCodec 6 kbps, DAC 8 codebooks, Mimi 1.1 kbps) every value stays within 0.02 of the original. In v1 Italian seemed
+to need F0 and duration together (F0 55%, duration 29%); with the windows on the vowels this no longer holds.
+
+![transplant](results/v2/fig_transplant.png)
 
 These are results on synthetic speech, with a linear classifier standing in for a listener. They describe how
 Kokoro realises stress and what the codecs keep of it, not yet how people or audio models perceive it.
@@ -159,7 +167,9 @@ python scripts/05_probe.py
 pytest -q                         # runs offline, no model downloads
 ```
 
-Everything is written under `runs/v1/` (audio, manifests, measurements, `results/*.csv`, figures). The v1 tables and figures are kept in `results/v1/`.
+Everything is written under the run folder (`runs/v2/` in the notebook: audio, manifests, measurements,
+`results/*.csv`, figures). The tables and figures of each run are kept in `results/`: `v2` is current, `v1` was
+measured with the uncorrected alignment.
 
 ## Status and roadmap
 
@@ -171,8 +181,8 @@ Everything is written under `runs/v1/` (audio, manifests, measurements, `results
 - [x] RVQ probes (single codebook and prefixes)
 - [ ] Expert listening check of the synthetic tokens (`synthesis_check.csv`)
 - [x] First full run and results section (v1)
-- [ ] **Rerun with the corrected alignment (v2)**: v1 measured the nuclei about 50 ms late (see Results)
-- [ ] Probe controls: stress-only contrasts, and voice identity as a positive control (code ready in `05_probe.py`)
+- [x] Alignment checked against the audio and corrected; full rerun (v2), which replaces v1
+- [x] Probe controls: stress-only contrasts, and voice identity as a positive control
 - [ ] **Judges**: Whisper (teacher-forced likelihood of the two spellings, on orthographically distinct pairs),
       CLAP zero-shot, an open audio-language model in forced choice with both option orders
       (position-swap stability is reported, and judges that fail a control set are excluded before the main
