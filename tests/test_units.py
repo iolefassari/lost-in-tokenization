@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from lostintok.acoustics import Tracks
-from lostintok.alignment import KOKORO_SR, char_times, segment_intervals, span_time
+from lostintok.alignment import KOKORO_SR, LEAD_S, char_times, segment_intervals, span_time
 from lostintok.data import load_carriers, load_pairs, plan_items
 from lostintok.manipulate import CONDITIONS, SegmentMismatch, transplant
 from lostintok.phonemes import build_sentence, check_stress_mark_placement, parse_syllables, primary_stress, segments
@@ -40,7 +40,10 @@ def test_alignment_matches_toy_durations():
     wav, dur = toy_synth(ps)
     t = char_times(ps, dur)
     assert t.shape == (len(ps), 2)
-    assert np.isclose(t[-1, 1] + dur[-1] * 0.025, len(wav) / KOKORO_SR)
+    assert np.isclose(t[-1, 1] + dur[-1] * 0.025 + LEAD_S, len(wav) / KOKORO_SR)
+    raw = char_times(ps, dur, lead=0.0)  # the boundaries as the model predicts them
+    assert np.allclose(t, raw - LEAD_S) and np.isclose(raw[0, 0], dur[0] * 0.025)
+    assert char_times(ps, np.ones_like(dur)).min() == 0.0  # never before the start of the file
     segs = segment_intervals(ps, t, len(wav) / KOKORO_SR)
     n_marks = sum(c in "ˈˌ" for c in ps)
     assert len(segs) == len(ps) - n_marks + 2  # stress marks merged; + <lead> and <tail>
@@ -94,3 +97,43 @@ def test_contrast_properties_are_per_contrast():
     assert props[("IT20", "A", "B")]["seg_identical"]  # sepàrati / separàti after the v0.2 review
     assert ("IT11", "A", "B") not in props              # excluded: syllable structure differs
     assert sum(v["seg_identical"] for k, v in props.items() if k[0].startswith("IT")) == 17
+
+
+def test_alignment_check_finds_the_lead(tmp_path):
+    """The check reads a run from disk: with the correction it finds no offset, without it about -50 ms."""
+    import json
+    import runpy
+    import sys
+
+    import pandas as pd
+    import soundfile as sf
+
+    words = ["ˈan.ko.ra", "an.kˈo.ra", "kˈa.pi.to", "ka.pˈi.to", "ka.pi.tˈɔ"]
+    for name, lead in (("fixed", LEAD_S), ("old", 0.0)):
+        run = tmp_path / name
+        (run / "audio").mkdir(parents=True)
+        with open(run / "items.jsonl", "w", encoding="utf-8") as f:
+            for k, ipa in enumerate(words):
+                ps, spans, _ = build_sentence("dˈiko {w} di nuˈɔvo.", ipa)
+                wav, dur = toy_synth(ps)
+                t = char_times(ps, dur, lead=lead)
+                total = len(wav) / KOKORO_SR
+                sf.write(run / "audio" / f"{k}.wav", wav, KOKORO_SR, subtype="PCM_16")
+                f.write(json.dumps({
+                    "item_id": str(k), "lang": "it", "voice": "toy", "path": f"audio/{k}.wav",
+                    "nuclei": {str(sp.syllable): span_time(t, sp.nucleus_start, sp.nucleus_end) for sp in spans},
+                    "segments": [[c, a, min(b, total)] for c, a, b in segment_intervals(ps, t, total)],
+                }, ensure_ascii=False) + "\n")
+        old_argv = sys.argv
+        sys.argv = ["00_check_alignment.py", "--run", str(run)]
+        try:
+            runpy.run_path("scripts/00_check_alignment.py", run_name="__main__")
+        finally:
+            sys.argv = old_argv
+        check = pd.read_csv(run / "results" / "alignment_check.csv")
+        assert set(check.kind) == {"voicing starts", "voicing stops"}
+        expected = 0.0 if name == "fixed" else -LEAD_S
+        assert np.allclose(check["median"], expected, atol=0.02)
+        windows = pd.read_csv(run / "results" / "alignment_check_windows.csv")
+        best = windows.loc[windows.voiced_share.idxmax(), "shift_s"]
+        assert abs(best - expected) <= 0.025

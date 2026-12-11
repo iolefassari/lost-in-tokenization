@@ -1,11 +1,12 @@
 """A toy 'synthesizer' with known stress cues, so the pipeline can be tested offline.
 
 Stressed vowels are longer, higher and louder; everything else is constant.
-It mimics Kokoro's interface: (waveform at 24 kHz, one duration per symbol + BOS/EOS).
+It mimics Kokoro's interface: (waveform at 24 kHz, one duration per symbol + BOS/EOS),
+and Kokoro's habit of sounding two frames earlier than its durations say.
 """
 import numpy as np
 
-from lostintok.alignment import KOKORO_FRAME, KOKORO_SR
+from lostintok.alignment import KOKORO_FRAME, KOKORO_SR, LEAD_S
 from lostintok.phonemes import STRESS_MARKS, VOWELS
 
 
@@ -37,4 +38,6 @@ def toy_synth(ps: str, voice: str = "toy", speed: float = 1.0, seed: int = 0):
         chunks.append(np.resize(sig, n * KOKORO_FRAME))
     durs.append(3)
     chunks.append(np.zeros(3 * KOKORO_FRAME))
-    return np.concatenate(chunks).astype(np.float32), np.array(durs)
+    wav = np.concatenate(chunks).astype(np.float32)
+    lead = int(round(LEAD_S * KOKORO_SR))  # the audio is early by this much; the length does not change
+    return np.concatenate([wav[lead:], np.zeros(lead, dtype=np.float32)]), np.array(durs)

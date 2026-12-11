@@ -47,8 +47,9 @@ def test_kokoro_phoneme_input_and_alignment(tmp_path):
     wav, pred_dur = synth(ps, "tiny")
     assert len(pred_dur) == len(ps) + 2
     assert len(wav) == int(pred_dur.sum()) * KOKORO_FRAME
-    t = char_times(ps, pred_dur)
+    t = char_times(ps, pred_dur, lead=0.0)
     assert np.all(np.diff(t[:, 0]) > 0)
+    assert np.all(np.diff(char_times(ps, pred_dur)[:, 0]) >= 0)  # moved earlier, never before zero
 
     with pytest.raises(ValueError, match="vocabulary"):
         synth("dˈiko ʁ.", "tiny")  # 'ʁ' is not in this vocab: refused, not silently dropped

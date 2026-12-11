@@ -33,8 +33,10 @@ and [`data/DECISIONS.md`](data/DECISIONS.md) for the review and every inclusion 
 **Stimuli.** Every form is read in two carrier sentences (*Dico ___ di nuovo* / *Ho scritto ___*;
 *Say ___ again* / *I said ___*) by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), driven **directly by
 hand-curated phoneme strings** (IPA symbols in Kokoro's conventions), not by grapheme-to-phoneme conversion. The stress position is the one written in the data,
-not a G2P guess for an ambiguous spelling. Kokoro's predicted durations give a phoneme alignment for free
-(one frame = 25 ms), so no forced aligner is needed. Italian: 2 voices × 3 speaking rates; English: 8 voices.
+not a G2P guess for an ambiguous spelling. Kokoro's predicted durations give a phoneme alignment without a forced
+aligner (one frame = 25 ms). Checked against the audio, the sounds come about 50 ms before the predicted boundaries,
+and the alignment is corrected for this (`scripts/00_check_alignment.py`). Italian: 2 voices × 3 speaking rates;
+English: 8 voices.
 
 **Cue transplant.** Following Fry's classic experiments on the perception of stress (1955, 1958), each token is
 resynthesised (PSOLA, Praat via `parselmouth`) with the other form's F0 contour, segment durations, intensity,
@@ -65,6 +67,15 @@ that alternate in a pair.
   *linearly readable*, not merely present somewhere.
 
 ## Results (v1, 10 December 2026)
+
+> **Correction under way (11 December 2026).** The v1 run took the phoneme boundaries from Kokoro's predicted
+> durations as they are. A check against the audio shows that the sounds come about 50 ms earlier: in v1 the window
+> of a syllable nucleus (100 ms in the median) covered the second half of the vowel and the start of what follows.
+> Moved 50 ms earlier, the windows hold 91% voiced frames instead of 71% in English and 87% instead of 76% in
+> Italian (150 tokens; `scripts/00_check_alignment.py`). The alignment is now corrected and the pipeline is being
+> rerun as v2. **Every number below was computed on the late windows and may change.** In a first look at 120
+> tokens, the correction lowers the stressed-minus-unstressed difference in level from 6.9 to 3.0 dB in Italian
+> (2.6 to 1.9 dB in English) and in mean F0 from 2.2 to 1.2 semitones in Italian (1.5 to 1.6 in English).
 
 Synthetic speech: 1,324 tokens (684 Italian, 640 English) and 6,764 cue-transplant stimuli; three codecs at every
 bitrate listed above. All scores are balanced accuracies on **unseen words** (leave-words-out cross-validation);
@@ -125,6 +136,7 @@ src/lostintok/
   analysis.py        contrast rows, leave-words-out classifiers, transfer, surface baseline
   probes.py          per-codebook and prefix linear probes
 scripts/01-05        synthesize → manipulate → measure → analyze → probe
+scripts/00           check of the alignment against the audio (run after 01)
 notebooks/           Colab notebook (T4) running the whole pipeline
 tests/               unit tests + an offline end-to-end run (toy synthesizer, tiny random codecs)
 ```
@@ -159,6 +171,7 @@ Everything is written under `runs/v1/` (audio, manifests, measurements, `results
 - [x] RVQ probes (single codebook and prefixes)
 - [ ] Expert listening check of the synthetic tokens (`synthesis_check.csv`)
 - [x] First full run and results section (v1)
+- [ ] **Rerun with the corrected alignment (v2)**: v1 measured the nuclei about 50 ms late (see Results)
 - [ ] Probe controls: stress-only contrasts, and voice identity as a positive control (code ready in `05_probe.py`)
 - [ ] **Judges**: Whisper (teacher-forced likelihood of the two spellings, on orthographically distinct pairs),
       CLAP zero-shot, an open audio-language model in forced choice with both option orders
@@ -173,7 +186,8 @@ Everything is written under `runs/v1/` (audio, manifests, measurements, `results
 - **Synthetic speech.** Kokoro may not realise stress the way speakers do, and Italian has only two Kokoro voices.
   Mitigations: acoustic check that each token carries the intended contrast (`results/cue_auc.csv`, codec
   `none`), an expert listening check, and leave-words-out evaluation. Natural recordings are the obvious next step.
-- **Alignment precision** is one Kokoro frame (25 ms); nucleus boundaries are approximate.
+- **Alignment.** Boundaries come from the synthesiser's durations, moved 50 ms earlier after a check against the
+  audio. They are good to one or two frames (25–50 ms), so nucleus boundaries are approximate.
 - **Duration survives by construction** in this design: codecs are frame-synchronous and intervals come from the
   synthesis alignment, so the codec analysis concentrates on F0 and intensity (`features = f0_int`).
 - Linear probes give a lower bound on what the codes contain.

@@ -1,10 +1,17 @@
 """Phoneme-level timing from Kokoro's predicted durations.
 
 Kokoro predicts one duration per input symbol (plus a BOS and an EOS pad).
-One duration frame is 600 samples at 24 kHz, i.e. 25 ms. This gives us an
-alignment for free: no forced aligner is needed for synthetic speech.
-Precision is about one frame (+/- 25 ms), which is enough for vowel-level
-measurements but should be stated as a limitation.
+One duration frame is 600 samples at 24 kHz, i.e. 25 ms, and the durations
+add up to the length of the audio exactly. No forced aligner is needed.
+
+The durations are not a phonetic segmentation as they stand: in the audio
+the sounds come about two frames earlier than the predicted boundaries.
+Measured on the stimuli of this project (``scripts/00_check_alignment.py``),
+voicing starts and stops a median 40 to 60 ms before the predicted boundary,
+in every voice, and the windows of the vowel nuclei hold most voicing and
+most energy when they are moved 50 to 60 ms earlier. ``LEAD_S`` applies that
+correction. After it a boundary is good to about one or two frames; the last
+sound before a pause is still given frames that are silent in the audio.
 """
 from __future__ import annotations
 
@@ -14,10 +21,14 @@ from .phonemes import STRESS_MARKS
 
 KOKORO_SR = 24_000
 KOKORO_FRAME = 600  # samples per duration frame
+LEAD_S = 0.05       # seconds by which the audio runs ahead of the predicted boundaries
 
 
-def char_times(ps: str, pred_dur, sr: int = KOKORO_SR) -> np.ndarray:
+def char_times(ps: str, pred_dur, sr: int = KOKORO_SR, lead: float = LEAD_S) -> np.ndarray:
     """(n_chars, 2) array of [start, end) times in seconds for every char of ``ps``.
+
+    The times are moved ``lead`` seconds earlier (and kept at or above zero), because the audio runs
+    ahead of the predicted boundaries; ``lead=0`` gives the boundaries as the model predicts them.
 
     Assumes every char of ``ps`` is in Kokoro's vocabulary (check with
     ``phonemes.unknown_symbols`` before synthesis), so that
@@ -29,7 +40,7 @@ def char_times(ps: str, pred_dur, sr: int = KOKORO_SR) -> np.ndarray:
             f"pred_dur has {len(pred_dur)} entries, expected len(ps)+2={len(ps) + 2}; "
             "some symbols were probably dropped as out-of-vocabulary"
         )
-    edges = np.concatenate([[0], np.cumsum(pred_dur)]) * KOKORO_FRAME / sr
+    edges = np.maximum(np.concatenate([[0], np.cumsum(pred_dur)]) * KOKORO_FRAME / sr - lead, 0.0)
     # char k (0-based) is input position k+1 (position 0 is BOS)
     return np.stack([edges[1:-2], edges[2:-1]], axis=1)
 
